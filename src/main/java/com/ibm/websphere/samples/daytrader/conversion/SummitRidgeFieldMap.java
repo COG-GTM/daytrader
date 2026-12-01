@@ -213,6 +213,10 @@ public final class SummitRidgeFieldMap {
             return;
         }
 
+        if (unitCost.signum() <= 0) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, identifier, "unit_cost " + unitCost.toPlainString() + " is not positive"));
+            return;
+        }
         if (!fitsMoneyColumn(unitCost)) {
             exceptions.add(exception(Code.INVALID_FIELD, row, identifier, "unit_cost " + unitCost.toPlainString() + " exceeds DECIMAL(14,2)"));
             return;

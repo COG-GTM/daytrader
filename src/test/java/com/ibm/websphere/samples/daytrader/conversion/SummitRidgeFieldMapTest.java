@@ -322,6 +322,14 @@ class SummitRidgeFieldMapTest {
         assertEquals(Arrays.asList("SRA-1 CORE cash.csv:2"), keys(r.getExceptions(Code.ACCOUNT_NOT_CONVERTED)));
     }
 
+    @Test
+    void nonPositiveUnitCostIsAnException() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,0.00,01/02/2020,,\n"
+                + "SRA-1,X,DEF,DEF,5,-1.00,01/02/2020,,\n", ONE_CASH);
+        assertEquals(Arrays.asList("SRA-1 ABC holdings.csv:2", "SRA-1 DEF holdings.csv:3"), keys(r.getExceptions(Code.INVALID_FIELD)));
+        assertTrue(r.getAccount("SRA-1").getHoldings().isEmpty());
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }
