@@ -98,17 +98,37 @@ public final class SummitRidgeExport {
             if (line.trim().isEmpty()) {
                 continue;
             }
-            List<String> values = parseLine(line);
+            int recordLine = lineNumber;
+            StringBuilder record = new StringBuilder(line);
+            while (hasOpenQuote(record)) {
+                String next = in.readLine();
+                if (next == null) {
+                    throw new IOException(file + " line " + recordLine + ": unterminated quoted field");
+                }
+                lineNumber++;
+                record.append('\n').append(next);
+            }
+            List<String> values = parseLine(record.toString());
             if (values.size() != header.size()) {
-                throw new IOException(file + " line " + lineNumber + ": expected " + header.size() + " columns, found " + values.size());
+                throw new IOException(file + " line " + recordLine + ": expected " + header.size() + " columns, found " + values.size());
             }
             Map<String, String> fields = new HashMap<String, String>();
             for (int i = 0; i < header.size(); i++) {
                 fields.put(header.get(i).trim(), values.get(i).trim());
             }
-            rows.add(new Row(file, lineNumber, fields));
+            rows.add(new Row(file, recordLine, fields));
         }
         return rows;
+    }
+
+    private static boolean hasOpenQuote(CharSequence record) {
+        int quotes = 0;
+        for (int i = 0; i < record.length(); i++) {
+            if (record.charAt(i) == '"') {
+                quotes++;
+            }
+        }
+        return quotes % 2 != 0;
     }
 
     static List<String> parseLine(String line) {

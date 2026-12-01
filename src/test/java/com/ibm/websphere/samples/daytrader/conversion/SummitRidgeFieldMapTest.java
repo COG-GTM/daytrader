@@ -239,6 +239,16 @@ class SummitRidgeFieldMapTest {
         assertTrue(r.getExceptions().isEmpty());
     }
 
+    @Test
+    void quotedFieldMaySpanLines() throws IOException {
+        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,t@example.com,\"1 Main St\nDenver, CO 80202\",ACTIVE\n"
+                + "SRA-2,Other Client,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\n", HOLDINGS_HEADER,
+                ONE_CASH + "SRA-2,CORE,1.00,11/27/2026\n");
+        assertEquals("1 Main St\nDenver, CO 80202", r.getAccount("SRA-1").getProfile().getAddress());
+        assertNotNull(r.getAccount("SRA-2"));
+        assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\n1,\"2\n")));
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }
