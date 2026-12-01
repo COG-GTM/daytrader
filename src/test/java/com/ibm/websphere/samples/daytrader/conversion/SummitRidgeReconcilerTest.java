@@ -190,6 +190,45 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void rejectedCashLineHoldsOutTheWholeAccountBalance() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\nSRA-1,SWEEP,12.345,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.CASH, "112.345", "112.345", "0", "0");
+        assertEquals(1, report.getHeldOut().size());
+        assertEquals(Code.INVALID_FIELD, report.getHeldOut().get(0).getException().getCode());
+        assertMoney("112.345", report.getHeldOut().get(0).getAmount(Measure.CASH));
+    }
+
+    @Test
+    void cashTotalTooLargeForTheMoneyColumnIsHeldOut() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,999999999999.99,11/27/2026\nSRA-1,SWEEP,1.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.CASH, "1000000000000.99", "1000000000000.99", "0", "0");
+        assertEquals(Code.INVALID_FIELD, report.getHeldOut().get(0).getException().getCode());
+        assertEquals("accounts.csv:SRA-1", report.getHeldOut().get(0).getException().getSourceLocation());
+    }
+
+    @Test
+    void recordsOfARejectedAccountAreHeldOutAsNotConverted() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n"
+                + "SRA-2,Other Client,INDIVIDUAL,SR01,13/45/2020,,2 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n"
+                + "SRA-2,037833100,AAPL,APPLE INC,5,92.15,05/03/2016,231.40,1157.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\nSRA-2,CORE,40.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.ACCOUNTS, "2", "1", "1", "1");
+        assertLine(report, Measure.POSITIONS, "2", "1", "1", "1");
+        assertLine(report, Measure.MARKET_VALUE, "3471.00", "1157.00", "2314.00", "2314.00");
+        assertLine(report, Measure.CASH, "140.00", "40.00", "100.00", "100.00");
+        assertHeldOut(report.getHeldOut(), "SRA-2", "AAPL", Code.ACCOUNT_NOT_CONVERTED, "1157.00");
+    }
+
+    @Test
     void accountWithNoCashLineReconcilesWithNullBalance() throws Exception {
         String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
         ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, CASH_HEADER);

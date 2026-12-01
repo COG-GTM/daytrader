@@ -20,6 +20,11 @@ Held-out exceptions (missing cost basis, missing symbol, invalid quantity, orpha
 separately with the amounts they hold out; they are not breaks. They go to operations, and no cost basis
 is ever guessed.
 
+Cash is held out per account the way the field map sets balances: when one of an account's cash lines is
+rejected, or its cash total does not fit DECIMAL(14,2), the balance is left unset and all of that account's
+cash lines are held out under that exception. Holdings and cash of an account that was itself rejected are
+held out as ACCOUNT_NOT_CONVERTED.
+
 Record-level checks run as well, so offsetting errors that net to zero are still breaks: per account
 (present once, balance, open balance) and per position (quantity, cost basis, market value), plus any
 loaded row with no converted source row. `isReconciled()` is true only with zero differences and zero breaks.

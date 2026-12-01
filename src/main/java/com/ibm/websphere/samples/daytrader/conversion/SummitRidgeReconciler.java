@@ -25,6 +25,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -56,7 +57,9 @@ public final class SummitRidgeReconciler {
         for (ConversionException exception : result.getExceptions()) {
             HeldOut entry = new HeldOut(exception);
             heldOut.add(entry);
-            heldOutByLocation.put(exception.getSourceLocation(), entry);
+            if (!heldOutByLocation.containsKey(exception.getSourceLocation())) {
+                heldOutByLocation.put(exception.getSourceLocation(), entry);
+            }
         }
 
         Totals source = new Totals();
@@ -78,6 +81,23 @@ public final class SummitRidgeReconciler {
             }
         }
 
+        // The field map sets a balance only from all of an account's cash lines: when one line is rejected, or
+        // the total does not fit the money column, the whole balance is left unset and every line is held out.
+        Map<String, HeldOut> cashHeldOutByAccount = new LinkedHashMap<String, HeldOut>();
+        for (Row row : export.getCash()) {
+            String accountNumber = row.get("account_number");
+            HeldOut entry = heldOutByLocation.get(row.location());
+            if (entry != null && expectedAccounts.contains(accountNumber) && !cashHeldOutByAccount.containsKey(accountNumber)) {
+                cashHeldOutByAccount.put(accountNumber, entry);
+            }
+        }
+        for (String accountNumber : expectedAccounts) {
+            HeldOut entry = heldOutByLocation.get(SummitRidgeExport.ACCOUNTS_FILE + ":" + accountNumber);
+            if (entry != null && !cashHeldOutByAccount.containsKey(accountNumber)) {
+                cashHeldOutByAccount.put(accountNumber, entry);
+            }
+        }
+
         Map<String, BigDecimal> expectedCash = new LinkedHashMap<String, BigDecimal>();
         for (Row row : export.getCash()) {
             String accountNumber = row.get("account_number");
@@ -85,6 +105,9 @@ public final class SummitRidgeReconciler {
             BigDecimal amount = decimal(row.get("amount"));
             source.cash = add(source.cash, amount);
             HeldOut entry = heldOutByLocation.get(row.location());
+            if (entry == null) {
+                entry = cashHeldOutByAccount.get(accountNumber);
+            }
             if (entry != null) {
                 held.cash = add(held.cash, amount);
                 entry.add(Measure.CASH, amount);
@@ -97,7 +120,7 @@ public final class SummitRidgeReconciler {
         Map<String, BigDecimal> sourcePrices = new LinkedHashMap<String, BigDecimal>();
         for (Row row : export.getHoldings()) {
             String accountNumber = row.get("account_number");
-            String symbol = row.get("symbol").toUpperCase();
+            String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
             accountNumbers.add(accountNumber);
             String key = positionKey(accountNumber, symbol);
             BigDecimal marketValue = decimal(row.get("market_value"));
