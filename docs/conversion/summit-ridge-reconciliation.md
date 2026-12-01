@@ -24,9 +24,9 @@ Whole accounts are held out the way the loader holds them out: an account with a
 `cash.csv` exception (missing or rejected cash, a cash total over DECIMAL(14,2), an invalid field, ...) is
 counted as held out under that exception together with all of its holdings and cash. Holdings and cash of an
 account that was itself rejected are held out as ACCOUNT_NOT_CONVERTED. Each loaded lot is valued at
-the `market_price` of the converted source lot it matches (quantity @ unit cost), so split lots keep their own
+the `market_price` of the converted source lot it matches (quantity @ unit cost on acquired date), so split lots keep their own
 prices; a loaded lot that matches none (already a lot break) uses the source lots' price only when they all
-share one. Held-out lots value only a position that no lot converted into (a loaded position that is itself
+share one; a lot that cannot be valued is left out of the loaded total and reported as a break. Held-out lots value only a position that no lot converted into (a loaded position that is itself
 a break).
 
 Record-level checks run as well, so offsetting errors that net to zero are still breaks: per account

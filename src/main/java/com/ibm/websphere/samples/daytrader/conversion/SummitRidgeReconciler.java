@@ -20,6 +20,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -126,7 +129,8 @@ public final class SummitRidgeReconciler {
             HeldOut entry = heldOut(row, heldOutByLocation, heldOutByAccount);
             BigDecimal quantity = decimal(row.get("quantity"));
             BigDecimal unitCost = decimal(row.get("unit_cost"));
-            addLotPrice(entry == null ? convertedLotPrices : heldOutLotPrices, key, Position.lot(quantity, unitCost), price);
+            String acquired = sourceDate(row.get("acquired_date"));
+            addLotPrice(entry == null ? convertedLotPrices : heldOutLotPrices, key, Position.lot(quantity, unitCost, acquired), price);
             if (entry != null) {
                 held.positions++;
                 held.marketValue = add(held.marketValue, marketValue);
@@ -139,7 +143,7 @@ public final class SummitRidgeReconciler {
                 position = new Position(accountNumber, symbol);
                 expectedPositions.put(key, position);
             }
-            position.add(quantity, unitCost);
+            position.add(quantity, unitCost, acquired);
             position.marketValue = add(position.marketValue, marketValue);
             if (marketValue == null) {
                 breaks.add(new Break(Measure.MARKET_VALUE, accountNumber, symbol, "source market_value is blank (" + row.location() + ")"));
@@ -187,12 +191,10 @@ public final class SummitRidgeReconciler {
             if (actual != null) {
                 loaded.positions += actual.count;
                 // A converted position is valued only from converted lots; held-out lots value a position nothing converted into.
-                BigDecimal value = valueLots(actual, (expected != null ? convertedLotPrices : heldOutLotPrices).get(key));
-                if (value == null) {
-                    breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "a loaded lot matches no source lot with a market_price"));
-                } else {
-                    actual.marketValue = value;
-                    loaded.marketValue = loaded.marketValue.add(value);
+                int unvalued = valueLots(actual, (expected != null ? convertedLotPrices : heldOutLotPrices).get(key));
+                loaded.marketValue = loaded.marketValue.add(actual.marketValue);
+                if (unvalued > 0) {
+                    breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, unvalued + " loaded lot(s) match no source lot with a market_price"));
                 }
             }
             comparePositions(expected, actual, any, breaks);
@@ -226,7 +228,7 @@ public final class SummitRidgeReconciler {
                     + ", source " + Measure.CASH.format(expected.costBasis)));
         }
         if (same(expected.quantity, actual.quantity) && same(expected.costBasis, actual.costBasis) && !expected.sortedLots().equals(actual.sortedLots())) {
-            breaks.add(new Break(Measure.POSITIONS, any.accountNumber, any.symbol, "lots (QUANTITY @ PURCHASEPRICE) " + actual.sortedLots() + ", source " + expected.sortedLots()));
+            breaks.add(new Break(Measure.POSITIONS, any.accountNumber, any.symbol, "lots (QUANTITY @ PURCHASEPRICE on PURCHASEDATE) " + actual.sortedLots() + ", source " + expected.sortedLots()));
         }
         if (expected.marketValue != null && actual.marketValue != null && !same(expected.marketValue, actual.marketValue)) {
             breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "loaded " + Measure.MARKET_VALUE.format(actual.marketValue) + ", source "
@@ -238,7 +240,7 @@ public final class SummitRidgeReconciler {
         Map<String, LoadedAccount> accounts = new LinkedHashMap<String, LoadedAccount>();
         PreparedStatement accountStmt = conn.prepareStatement("select a.accountid, a.balance, a.openbalance, "
                 + "(select count(*) from accountprofileejb p where p.userid = a.profile_userid) from accountejb a where a.profile_userid = ? order by a.accountid");
-        PreparedStatement holdingStmt = conn.prepareStatement("select quote_symbol, quantity, purchaseprice from holdingejb where account_accountid = ? order by holdingid");
+        PreparedStatement holdingStmt = conn.prepareStatement("select quote_symbol, quantity, purchaseprice, purchasedate from holdingejb where account_accountid = ? order by holdingid");
         try {
             for (String accountNumber : accountNumbers) {
                 accountStmt.setString(1, accountNumber);
@@ -280,7 +282,8 @@ public final class SummitRidgeReconciler {
                 }
                 BigDecimal quantity = BigDecimal.valueOf(rs.getDouble(2));
                 BigDecimal purchasePrice = rs.getBigDecimal(3);
-                position.add(quantity, purchasePrice);
+                Timestamp purchased = rs.getTimestamp(4);
+                position.add(quantity, purchasePrice, purchased == null ? null : purchased.toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toLocalDate().toString());
             }
         } finally {
             rs.close();
@@ -310,9 +313,10 @@ public final class SummitRidgeReconciler {
     /**
      * Sum of each loaded lot's quantity x the market_price of a distinct source lot it matches (quantity @ unit cost).
      * A lot that matches none (already a lot break) is valued at the source lots' price when they all share one;
-     * otherwise, or when a matched lot has no price, the position cannot be valued and this returns null.
+     * otherwise, or when a matched lot has no price, that lot is left out. Sets the position's market value to the
+     * lots it could value and returns how many it could not.
      */
-    private static BigDecimal valueLots(Position loaded, Map<String, List<BigDecimal>> lotPrices) {
+    private static int valueLots(Position loaded, Map<String, List<BigDecimal>> lotPrices) {
         Map<String, List<BigDecimal>> unused = new LinkedHashMap<String, List<BigDecimal>>();
         BigDecimal sharedPrice = null;
         boolean shared = lotPrices != null;
@@ -328,16 +332,28 @@ public final class SummitRidgeReconciler {
             }
         }
         BigDecimal total = BigDecimal.ZERO;
+        int unvalued = 0;
         for (int i = 0; i < loaded.lots.size(); i++) {
             List<BigDecimal> prices = unused.get(loaded.lots.get(i));
             BigDecimal price = prices == null || prices.isEmpty() ? (shared ? sharedPrice : null) : prices.remove(0);
             BigDecimal quantity = loaded.lotQuantities.get(i);
             if (price == null || quantity == null) {
-                return null;
+                unvalued++;
+            } else {
+                total = total.add(quantity.multiply(price));
             }
-            total = total.add(quantity.multiply(price));
         }
-        return total;
+        loaded.marketValue = total;
+        return unvalued;
+    }
+
+    /** acquired_date as yyyy-MM-dd, or null when it is not a valid MM/dd/yyyy date. */
+    private static String sourceDate(String value) {
+        try {
+            return LocalDate.parse(value, SummitRidgeFieldMap.SOURCE_DATE).toString();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static String positionKey(String accountNumber, String symbol) {
@@ -348,10 +364,10 @@ public final class SummitRidgeReconciler {
      * Exact value of an exported number, or null when blank, not a number, or over the field map's digit limit
      * (an extreme exponent such as 1e999999999 cannot be added up or printed; the field map holds such rows out).
      */
-    private static BigDecimal decimal(String value) {
+    static BigDecimal decimal(String value) {
         try {
             BigDecimal parsed = value.isEmpty() ? null : new BigDecimal(value);
-            if (parsed != null && (parsed.scale() > DECIMAL_DIGITS_MAX || parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX)) {
+            if (parsed != null && (parsed.scale() > DECIMAL_DIGITS_MAX || (long) parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX)) {
                 return null;
             }
             return parsed;
@@ -416,13 +432,13 @@ public final class SummitRidgeReconciler {
             return value == null ? "?" : value.stripTrailingZeros().toPlainString();
         }
 
-        static String lot(BigDecimal quantity, BigDecimal unitPrice) {
-            return lot(quantity) + " @ " + lot(unitPrice);
+        static String lot(BigDecimal quantity, BigDecimal unitPrice, String date) {
+            return lot(quantity) + " @ " + lot(unitPrice) + " on " + (date == null ? "?" : date);
         }
 
-        void add(BigDecimal rowQuantity, BigDecimal unitPrice) {
+        void add(BigDecimal rowQuantity, BigDecimal unitPrice, String date) {
             BigDecimal rowCostBasis = rowQuantity == null || unitPrice == null ? null : rowQuantity.multiply(unitPrice);
-            lots.add(lot(rowQuantity, unitPrice));
+            lots.add(lot(rowQuantity, unitPrice, date));
             lotQuantities.add(rowQuantity);
             count++;
             quantity = rowQuantity == null || quantity == null ? null : quantity.add(rowQuantity);

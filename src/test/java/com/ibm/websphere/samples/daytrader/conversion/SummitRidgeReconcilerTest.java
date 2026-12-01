@@ -17,6 +17,7 @@ package com.ibm.websphere.samples.daytrader.conversion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -291,7 +292,41 @@ class SummitRidgeReconcilerTest {
         String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
         ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
         assertFalse(report.isReconciled(), report.toString());
-        assertBreak(report, Measure.MARKET_VALUE, "SRA-1", "AAPL", "a loaded lot matches no source lot with a market_price");
+        assertBreak(report, Measure.MARKET_VALUE, "SRA-1", "AAPL", "1 loaded lot(s) match no source lot with a market_price");
+    }
+
+    @Test
+    void duplicatedLotReplacingALotWithAnotherDateBreaks() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,100.00,05/03/2016,231.40,2314.00\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,10,100.00,05/03/2020,231.40,2314.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        assertTrue(loadAndReconcile(accounts, holdings, cash).isReconciled());
+        execute("update holdingejb set purchasedate = (select min(purchasedate) from holdingejb)");
+        ReconciliationReport report = reconcile();
+        assertFalse(report.isReconciled());
+        assertBreak(report, Measure.POSITIONS, "SRA-1", "AAPL",
+                "lots (QUANTITY @ PURCHASEPRICE on PURCHASEDATE) [10 @ 100 on 2016-05-03, 10 @ 100 on 2016-05-03], source [10 @ 100 on 2016-05-03, 10 @ 100 on 2020-05-03]");
+    }
+
+    @Test
+    void unpricedLotKeepsTheValueOfPricedLots() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,5,150.00,05/03/2020,,1157.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertFalse(report.isReconciled());
+        assertMoney("3471.00", report.getLine(Measure.MARKET_VALUE).getSourceConverted());
+        assertMoney("2314.00", report.getLine(Measure.MARKET_VALUE).getLoaded());
+        assertBreak(report, Measure.MARKET_VALUE, "SRA-1", "AAPL", "1 loaded lot(s) match no source lot with a market_price");
+    }
+
+    @Test
+    void exponentWhoseIntegerDigitCountOverflowsIsOutsideTheDigitLimit() {
+        assertNull(SummitRidgeReconciler.decimal("1e2147483647"));
+        assertNull(SummitRidgeReconciler.decimal("1e999999999"));
+        assertEquals(0, new BigDecimal("12.5").compareTo(SummitRidgeReconciler.decimal("12.50")));
     }
 
     @Test
@@ -305,7 +340,7 @@ class SummitRidgeReconcilerTest {
         execute("update holdingejb set purchaseprice = 190.00 where purchaseprice = 200.00");
         ReconciliationReport report = reconcile();
         assertFalse(report.isReconciled());
-        assertBreak(report, Measure.POSITIONS, "SRA-1", "AAPL", "lots (QUANTITY @ PURCHASEPRICE) [10 @ 110, 10 @ 190], source [10 @ 100, 10 @ 200]");
+        assertBreak(report, Measure.POSITIONS, "SRA-1", "AAPL", "lots (QUANTITY @ PURCHASEPRICE on PURCHASEDATE) [10 @ 110 on 2016-05-03, 10 @ 190 on 2020-05-03], source [10 @ 100 on 2016-05-03, 10 @ 200 on 2020-05-03]");
     }
 
     @Test
