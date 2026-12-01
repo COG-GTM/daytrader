@@ -107,8 +107,9 @@ public class SummitRidgeConversionServlet extends HttpServlet {
                 conn.close();
             }
         } catch (SQLException e) {
-            // A refusal, or a duplicate key from a concurrent first load (SQLState class 23), is a conflict; anything else is a failure.
-            boolean conflict = String.valueOf(e.getMessage()).startsWith("Refusing to load") || String.valueOf(e.getSQLState()).startsWith("23");
+            // A refusal, or a duplicate key because a concurrent load committed the sample first, is a conflict; anything else is a failure.
+            boolean conflict = String.valueOf(e.getMessage()).startsWith("Refusing to load")
+                    || (String.valueOf(e.getSQLState()).startsWith("23") && sampleLoaded(result));
             if (conflict) {
                 // One line, so repeat requests cannot flood the log with stack traces.
                 Log.log("SummitRidgeConversionServlet: Summit Ridge sample load refused: " + e.getMessage());
@@ -120,6 +121,19 @@ public class SummitRidgeConversionServlet extends HttpServlet {
             return;
         }
         resp.sendRedirect(req.getContextPath() + "/conversion/scorecard");
+    }
+
+    private boolean sampleLoaded(ConversionResult result) {
+        try {
+            Connection conn = dataSource.getConnection();
+            try {
+                return ClientPortfolioPage.anyConvertedProfileLoaded(conn, result);
+            } finally {
+                conn.close();
+            }
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     private static void write(HttpServletResponse resp, String html) throws IOException {

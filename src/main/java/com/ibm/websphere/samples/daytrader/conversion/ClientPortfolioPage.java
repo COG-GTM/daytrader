@@ -291,6 +291,18 @@ public final class ClientPortfolioPage {
                 + "<td class=\"num diff " + (difference.signum() == 0 ? "ok" : "bad") + "\">" + Html.difference(measure, difference) + "</td></tr>\n";
     }
 
+    /** True when a converted export account already has its exact profile row, i.e. a load of this result has committed. */
+    public static boolean anyConvertedProfileLoaded(Connection conn, ConversionResult result) throws SQLException {
+        Set<String> heldOut = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions());
+        for (ConversionResult.MappedAccount account : result.getAccounts()) {
+            String id = account.getSourceAccountNumber();
+            if (!heldOut.contains(id) && readProfile(conn, id) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** True when {@code accountNumber} is in the Summit Ridge export, so callers can 404 other IDs before any database work. */
     public static boolean isExportAccount(SummitRidgeExport export, String accountNumber) {
         return sourceAccount(export, accountNumber) != null;

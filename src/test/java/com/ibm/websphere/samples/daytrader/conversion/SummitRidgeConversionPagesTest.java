@@ -153,6 +153,19 @@ class SummitRidgeConversionPagesTest {
     }
 
     @Test
+    void convertedProfileLoadedOnlyAfterTheSampleLoad() throws Exception {
+        Statement stmt = conn.createStatement();
+        stmt.executeUpdate("insert into accountprofileejb (userid, fullname) values ('SRA-100215 ', 'Padded Person')");
+        stmt.close();
+        assertFalse(ClientPortfolioPage.anyConvertedProfileLoaded(conn, result));
+        Statement delete = conn.createStatement();
+        delete.executeUpdate("delete from accountprofileejb");
+        delete.close();
+        new SummitRidgeLoader().load(conn, result);
+        assertTrue(ClientPortfolioPage.anyConvertedProfileLoaded(conn, result));
+    }
+
+    @Test
     void paddedIdsAreNotShownAsTheExportClient() throws Exception {
         Statement stmt = conn.createStatement();
         stmt.executeUpdate("insert into accountprofileejb (userid, fullname) values ('SRA-100215 ', 'Padded Person')");
