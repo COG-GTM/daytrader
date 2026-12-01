@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedAccount;
@@ -54,6 +55,8 @@ public final class SummitRidgeFieldMap {
     public static final int MONEY_SCALE = 2;
     /** Largest magnitude a DECIMAL(14,2) money column holds. */
     public static final BigDecimal MONEY_MAX = new BigDecimal("999999999999.99");
+    /** One local part, one @, and a dotted domain, with no spaces. */
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
 
     public ConversionResult map(SummitRidgeExport export) {
         List<ConversionException> exceptions = new ArrayList<ConversionException>();
@@ -93,6 +96,22 @@ public final class SummitRidgeFieldMap {
         }
         Date openDate = parseDate(row, "open_date", exceptions, "");
         if (openDate == null) {
+            return null;
+        }
+
+        boolean valid = true;
+        for (String field : new String[] { "registration_name", "mailing_address" }) {
+            if (row.get(field).isEmpty()) {
+                exceptions.add(exception(Code.INVALID_FIELD, row, "", field + " is blank"));
+                valid = false;
+            }
+        }
+        String email = row.get("email");
+        if (!email.isEmpty() && !EMAIL.matcher(email).matches()) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, "", "email '" + email + "' is not a valid address"));
+            valid = false;
+        }
+        if (!valid) {
             return null;
         }
 

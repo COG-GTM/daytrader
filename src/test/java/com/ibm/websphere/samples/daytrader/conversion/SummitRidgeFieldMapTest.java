@@ -207,8 +207,8 @@ class SummitRidgeFieldMapTest {
 
     @Test
     void badDatesAndQuantitiesAreExceptions() throws IOException {
-        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,2020-01-02,,,ACTIVE\n"
-                + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\n",
+        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,2020-01-02,,1 Main St,ACTIVE\n"
+                + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n",
                 HOLDINGS_HEADER + "SRA-2,X,ABC,ABC,ten,1.00,01/02/2020,,\n" + "SRA-2,X,DEF,DEF,-5,1.00,01/02/2020,,\n"
                         + "SRA-2,X,GHI,GHI,5,1.00,13/45/2020,,\n",
                 CASH_HEADER + "SRA-2,CORE,1.00,11/27/2026\n");
@@ -221,7 +221,7 @@ class SummitRidgeFieldMapTest {
 
     @Test
     void duplicateAccountNumberIsAnException() throws IOException {
-        ConversionResult r = map(ONE_ACCOUNT + "SRA-1,Other Client,INDIVIDUAL,SR01,01/02/2021,,,ACTIVE\n", HOLDINGS_HEADER, ONE_CASH);
+        ConversionResult r = map(ONE_ACCOUNT + "SRA-1,Other Client,INDIVIDUAL,SR01,01/02/2021,,1 Main St,ACTIVE\n", HOLDINGS_HEADER, ONE_CASH);
         assertEquals(1, r.getAccounts().size());
         assertEquals("Test Client", r.getAccount("SRA-1").getProfile().getFullName());
         assertEquals(Arrays.asList("SRA-1  accounts.csv:3"), keys(r.getExceptions(Code.DUPLICATE_ACCOUNT)));
@@ -244,7 +244,7 @@ class SummitRidgeFieldMapTest {
     @Test
     void quotedFieldMaySpanLines() throws IOException {
         ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,t@example.com,\"1 Main St\nDenver, CO 80202\",ACTIVE\n"
-                + "SRA-2,Other Client,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\n", HOLDINGS_HEADER,
+                + "SRA-2,Other Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n", HOLDINGS_HEADER,
                 ONE_CASH + "SRA-2,CORE,1.00,11/27/2026\n");
         assertEquals("1 Main St\nDenver, CO 80202", r.getAccount("SRA-1").getProfile().getAddress());
         assertNotNull(r.getAccount("SRA-2"));
@@ -279,7 +279,7 @@ class SummitRidgeFieldMapTest {
 
     @Test
     void recordsOfARejectedAccountAreNotOrphans() throws IOException {
-        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,2020-01-02,,,ACTIVE\n",
+        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,2020-01-02,,1 Main St,ACTIVE\n",
                 HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1.00,01/02/2020,,\n", CASH_HEADER + "SRA-1,CORE,1.00,11/27/2026\n");
         assertTrue(r.getExceptions(Code.ORPHAN_RECORD).isEmpty());
         assertEquals(Arrays.asList("SRA-1 CORE cash.csv:2", "SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.ACCOUNT_NOT_CONVERTED)));
@@ -287,7 +287,7 @@ class SummitRidgeFieldMapTest {
 
     @Test
     void strayQuoteFailsInsteadOfJoiningRows() {
-        String stray = ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\"\n" + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\"\n";
+        String stray = ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\"\n" + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\"\n";
         assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("accounts.csv", new StringReader(stray)));
         assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\n\"1\"x,2\n")));
     }
@@ -305,6 +305,21 @@ class SummitRidgeFieldMapTest {
         List<SummitRidgeExport.Row> rows = SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\r\"1\r2\",3\r4,5\r"));
         assertEquals("1\r2", rows.get(0).get("a"));
         assertEquals(4, rows.get(1).getLine());
+    }
+
+    @Test
+    void blankNameOrAddressAndBadEmailRejectTheAccount() throws IOException {
+        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n"
+                + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,b@example.com,,ACTIVE\n"
+                + "SRA-3,C,INDIVIDUAL,SR01,01/02/2020,c.example.com,1 Main St,ACTIVE\n"
+                + "SRA-4,D,INDIVIDUAL,SR01,01/02/2020,d@example,1 Main St,ACTIVE\n"
+                + "SRA-5,E,INDIVIDUAL,SR01,01/02/2020,e@mail.example.com,1 Main St,ACTIVE\n", HOLDINGS_HEADER,
+                CASH_HEADER + "SRA-1,CORE,1.00,11/27/2026\n" + "SRA-5,CORE,1.00,11/27/2026\n");
+        assertEquals(Arrays.asList("SRA-1  accounts.csv:2", "SRA-2  accounts.csv:3", "SRA-3  accounts.csv:4", "SRA-4  accounts.csv:5"),
+                keys(r.getExceptions(Code.INVALID_FIELD)));
+        assertEquals(1, r.getAccounts().size());
+        assertNotNull(r.getAccount("SRA-5"));
+        assertEquals(Arrays.asList("SRA-1 CORE cash.csv:2"), keys(r.getExceptions(Code.ACCOUNT_NOT_CONVERTED)));
     }
 
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
