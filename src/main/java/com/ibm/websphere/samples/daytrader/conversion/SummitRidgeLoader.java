@@ -142,24 +142,29 @@ public final class SummitRidgeLoader {
 
     /** Reserves {@code count} consecutive keys from KEYGENEJB and returns the first. */
     static int reserveKeys(Connection conn, String keyName, int count) throws SQLException {
-        PreparedStatement select = conn.prepareStatement("select keyval from keygenejb where keyname = ? for update");
+        if (count == 0) {
+            return 0;
+        }
+        // KEYGENEJB holds the last ID used for JPA (EclipseLink) and the next free ID for TradeDirect. Advancing
+        // it first holds the row lock until commit, and leaving one spare ID keeps both readings collision-free.
+        PreparedStatement update = conn.prepareStatement("update keygenejb set keyval = keyval + ? where keyname = ?");
+        try {
+            update.setInt(1, count + 1);
+            update.setString(2, keyName);
+            if (update.executeUpdate() != 1) {
+                throw new SQLException("KEYGENEJB has no '" + keyName + "' key");
+            }
+        } finally {
+            update.close();
+        }
+        PreparedStatement select = conn.prepareStatement("select keyval from keygenejb where keyname = ?");
         try {
             select.setString(1, keyName);
             ResultSet rs = select.executeQuery();
-            if (!rs.next()) {
-                throw new SQLException("KEYGENEJB has no '" + keyName + "' key");
-            }
-            int first = rs.getInt(1);
+            rs.next();
+            int advanced = rs.getInt(1);
             rs.close();
-            PreparedStatement update = conn.prepareStatement("update keygenejb set keyval = ? where keyname = ?");
-            try {
-                update.setInt(1, first + count);
-                update.setString(2, keyName);
-                update.executeUpdate();
-            } finally {
-                update.close();
-            }
-            return first;
+            return advanced - count;
         } finally {
             select.close();
         }

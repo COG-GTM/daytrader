@@ -148,12 +148,12 @@ class SummitRidgeLoaderTest {
         execute("update keygenejb set keyval = 1000 where keyname = 'account'");
         execute("update keygenejb set keyval = 5000 where keyname = 'holding'");
         loadSample();
-        assertEquals(1000, count("select min(accountid) from accountejb"));
-        assertEquals(1005, count("select max(accountid) from accountejb"));
-        assertEquals(5000, count("select min(holdingid) from holdingejb"));
-        assertEquals(5010, count("select max(holdingid) from holdingejb"));
-        assertEquals(1006, count("select keyval from keygenejb where keyname = 'account'"));
-        assertEquals(5011, count("select keyval from keygenejb where keyname = 'holding'"));
+        assertEquals(1001, count("select min(accountid) from accountejb"));
+        assertEquals(1006, count("select max(accountid) from accountejb"));
+        assertEquals(5001, count("select min(holdingid) from holdingejb"));
+        assertEquals(5011, count("select max(holdingid) from holdingejb"));
+        assertEquals(1007, count("select keyval from keygenejb where keyname = 'account'"));
+        assertEquals(5012, count("select keyval from keygenejb where keyname = 'holding'"));
         assertEquals(0, count("select count(*) from holdingejb h where not exists (select 1 from accountejb a where a.accountid = h.account_accountid)"));
     }
 
@@ -164,8 +164,8 @@ class SummitRidgeLoaderTest {
         assertTrue(refused.getMessage().contains("SRA-100101"), refused.getMessage());
         assertEquals(6, count("select count(*) from accountejb"));
         assertEquals(11, count("select count(*) from holdingejb"));
-        assertEquals(6, count("select keyval from keygenejb where keyname = 'account'"));
-        assertEquals(11, count("select keyval from keygenejb where keyname = 'holding'"));
+        assertEquals(7, count("select keyval from keygenejb where keyname = 'account'"));
+        assertEquals(12, count("select keyval from keygenejb where keyname = 'holding'"));
     }
 
     @Test
@@ -276,7 +276,7 @@ class SummitRidgeLoaderTest {
         assertEquals(0, count("select count(*) from accountprofileejb where userid = 'SRA-1'"));
         assertEquals(0, count("select count(*) from holdingejb"));
         assertEquals(0, count("select count(*) from accountejb where balance is null"));
-        assertEquals(1, count("select keyval from keygenejb where keyname = 'account'"));
+        assertEquals(2, count("select keyval from keygenejb where keyname = 'account'"));
         assertEquals(0, count("select keyval from keygenejb where keyname = 'holding'"));
     }
 
