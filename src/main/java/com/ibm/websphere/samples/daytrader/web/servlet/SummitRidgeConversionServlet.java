@@ -1,0 +1,117 @@
+/**
+ * (C) Copyright IBM Corporation 2026.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.websphere.samples.daytrader.web.servlet;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.sql.Connection;
+import java.sql.SQLException;
+
+import javax.annotation.Resource;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.sql.DataSource;
+
+import com.ibm.websphere.samples.daytrader.conversion.ClientPortfolioPage;
+import com.ibm.websphere.samples.daytrader.conversion.ConversionResult;
+import com.ibm.websphere.samples.daytrader.conversion.ReconciliationReport;
+import com.ibm.websphere.samples.daytrader.conversion.ScorecardPage;
+import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeExport;
+import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeFieldMap;
+import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeLoader;
+import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciler;
+
+/**
+ * Summit Ridge conversion pages (demo): the reconciliation scorecard at /conversion/scorecard, each
+ * client's before (/conversion/client/summit-ridge) and after (/conversion/client/adviceworks) view, and
+ * POST /conversion/load, which loads the bundled sample export once (the loader refuses a second load).
+ */
+@WebServlet(name = "SummitRidgeConversionServlet", urlPatterns = { "/conversion/*" })
+public class SummitRidgeConversionServlet extends HttpServlet {
+
+    private static final long serialVersionUID = 1L;
+
+    @Resource(lookup = "jdbc/TradeDataSource")
+    private DataSource dataSource;
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        String path = req.getPathInfo() == null ? "/" : req.getPathInfo();
+        if ("/".equals(path)) {
+            resp.sendRedirect(req.getContextPath() + "/conversion/scorecard");
+            return;
+        }
+        SummitRidgeExport export = SummitRidgeExport.readSample();
+        ConversionResult result = new SummitRidgeFieldMap().map(export);
+        String account = req.getParameter("account");
+        String html;
+        try {
+            if ("/client/summit-ridge".equals(path)) {
+                html = ClientPortfolioPage.renderSummitRidge(export, result, account);
+            } else if ("/scorecard".equals(path) || "/client/adviceworks".equals(path)) {
+                Connection conn = dataSource.getConnection();
+                try {
+                    ReconciliationReport report = new SummitRidgeReconciler().reconcile(conn, export, result);
+                    html = "/scorecard".equals(path) ? ScorecardPage.render(report, export)
+                            : ClientPortfolioPage.renderAdviceWorks(conn, export, result, report, account);
+                } finally {
+                    conn.close();
+                }
+            } else {
+                html = null;
+            }
+        } catch (SQLException e) {
+            throw new ServletException("Summit Ridge conversion page failed", e);
+        }
+        if (html == null) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        write(resp, html);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        if (!"/load".equals(req.getPathInfo())) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        ConversionResult result = new SummitRidgeFieldMap().map(SummitRidgeExport.readSample());
+        try {
+            Connection conn = dataSource.getConnection();
+            try {
+                new SummitRidgeLoader().load(conn, result);
+            } finally {
+                conn.close();
+            }
+        } catch (SQLException e) {
+            resp.sendError(HttpServletResponse.SC_CONFLICT, e.getMessage());
+            return;
+        }
+        resp.sendRedirect(req.getContextPath() + "/conversion/scorecard");
+    }
+
+    private static void write(HttpServletResponse resp, String html) throws IOException {
+        resp.setContentType("text/html");
+        resp.setCharacterEncoding("UTF-8");
+        PrintWriter out = resp.getWriter();
+        out.write(html);
+        out.flush();
+    }
+}
