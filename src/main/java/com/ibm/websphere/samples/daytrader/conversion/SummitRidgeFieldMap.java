@@ -23,10 +23,12 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedAccount;
@@ -108,6 +110,7 @@ public final class SummitRidgeFieldMap {
 
     private void mapCash(List<Row> cashRows, Map<String, MappedAccount> accounts, List<ConversionException> exceptions) {
         Map<String, BigDecimal> totals = new LinkedHashMap<String, BigDecimal>();
+        Set<String> rejectedCash = new HashSet<String>();
         for (Row row : cashRows) {
             String accountNumber = row.get("account_number");
             String cashType = row.get("cash_type");
@@ -117,6 +120,7 @@ public final class SummitRidgeFieldMap {
             }
             BigDecimal amount = parseMoney(row, "amount", exceptions, cashType);
             if (amount == null) {
+                rejectedCash.add(accountNumber);
                 continue;
             }
             BigDecimal total = totals.get(accountNumber);
@@ -124,6 +128,9 @@ public final class SummitRidgeFieldMap {
         }
 
         for (MappedAccount mapped : accounts.values()) {
+            if (rejectedCash.contains(mapped.getSourceAccountNumber())) {
+                continue;
+            }
             BigDecimal balance = totals.get(mapped.getSourceAccountNumber());
             if (balance == null) {
                 exceptions.add(new ConversionException(Code.MISSING_CASH, mapped.getSourceAccountNumber(), ACCOUNTS + mapped.getSourceAccountNumber(), "",

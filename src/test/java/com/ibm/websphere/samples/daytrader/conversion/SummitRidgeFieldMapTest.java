@@ -188,10 +188,12 @@ class SummitRidgeFieldMapTest {
     }
 
     @Test
-    void cashWithFractionalCentsIsAnException() throws IOException {
+    void cashWithFractionalCentsLeavesTheWholeBalanceUnset() throws IOException {
         ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER, ONE_CASH + "SRA-1,MMF_SWEEP,0.005,11/27/2026\n");
         assertEquals(1, r.getExceptions(Code.INVALID_FIELD).size());
-        assertMoney("100.00", r.getAccount("SRA-1").getAccount().getBalance());
+        assertNull(r.getAccount("SRA-1").getAccount().getBalance());
+        assertNull(r.getAccount("SRA-1").getAccount().getOpenBalance());
+        assertTrue(r.getExceptions(Code.MISSING_CASH).isEmpty());
     }
 
     @Test
