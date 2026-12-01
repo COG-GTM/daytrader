@@ -232,6 +232,13 @@ class SummitRidgeFieldMapTest {
         assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("")));
     }
 
+    @Test
+    void byteOrderMarkIsNotPartOfTheFirstColumn() throws IOException {
+        ConversionResult r = map("\uFEFF" + ONE_ACCOUNT, HOLDINGS_HEADER, ONE_CASH);
+        assertNotNull(r.getAccount("SRA-1"));
+        assertTrue(r.getExceptions().isEmpty());
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }

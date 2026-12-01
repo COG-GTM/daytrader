@@ -86,6 +86,9 @@ public final class SummitRidgeExport {
         if (headerLine == null) {
             throw new IOException(file + " is empty");
         }
+        if (headerLine.startsWith("\uFEFF")) {
+            headerLine = headerLine.substring(1);
+        }
         List<String> header = parseLine(headerLine);
         List<Row> rows = new ArrayList<Row>();
         String line;
