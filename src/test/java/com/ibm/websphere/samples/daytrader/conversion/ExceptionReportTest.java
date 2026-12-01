@@ -267,18 +267,23 @@ class ExceptionReportTest {
                 "only the title and regeneration instructions may precede the generated report");
         assertFalse(hasOpenFence(preamble), "every code fence before the generated report must be closed");
         assertTrue(hasOpenFence("```bash\nmvn test\n```bash\n"), "a labeled fence does not close a block");
+        assertTrue(hasOpenFence("````\nmvn test\n```\n"), "a shorter fence does not close a block");
     }
 
     private static boolean hasOpenFence(String text) {
-        boolean open = false;
+        int openLength = 0;
         for (String line : text.split("\n", -1)) {
-            if (!open && line.startsWith("```")) {
-                open = true;
-            } else if (open && line.matches("```+[ \t]*")) {
-                open = false;
+            int ticks = 0;
+            while (ticks < line.length() && line.charAt(ticks) == '`') {
+                ticks++;
+            }
+            if (openLength == 0 && ticks >= 3) {
+                openLength = ticks;
+            } else if (openLength > 0 && ticks >= openLength && line.substring(ticks).trim().isEmpty()) {
+                openLength = 0;
             }
         }
-        return open;
+        return openLength > 0;
     }
 
     private static String rowFor(String sourceLocation) {
