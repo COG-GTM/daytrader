@@ -79,7 +79,7 @@ class ExceptionReportTest {
 
     @Test
     void markdownListsEachExceptionWithWhatOperationsMustSupply() {
-        assertTrue(markdown.startsWith("The Summit Ridge -> AdviceWorks field map held back 7 source records."));
+        assertTrue(markdown.startsWith("The Summit Ridge -> AdviceWorks field map raised 7 exceptions."));
         for (ConversionException e : report.getExceptions()) {
             String row = rowFor(e.getSourceLocation());
             assertTrue(row.contains("| " + e.getAccountNumber() + " |"), row);
@@ -120,13 +120,13 @@ class ExceptionReportTest {
         ConversionException e = new ConversionException(Code.INVALID_FIELD, "SRA-1", "holdings.csv:2", "", "bad | value\nhere");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
         assertTrue(md.contains("| SRA-1 | - | `holdings.csv:2` | bad \\| value here |"), md);
-        assertTrue(md.contains("held back 1 source record."));
+        assertTrue(md.contains("raised 1 exception."));
     }
 
     @Test
     void emptyReportSaysNothingWasHeldBack() {
         String md = new ExceptionReport(Collections.<ConversionException>emptyList()).toMarkdown();
-        assertTrue(md.startsWith("The Summit Ridge -> AdviceWorks field map held back 0 source records."));
+        assertTrue(md.startsWith("The Summit Ridge -> AdviceWorks field map raised 0 exceptions."));
         assertFalse(md.contains("|"));
     }
 

@@ -103,9 +103,9 @@ public final class ExceptionReport {
     /** Markdown body for the operations ticket. */
     public String toMarkdown() {
         StringBuilder md = new StringBuilder();
-        md.append("The Summit Ridge -> AdviceWorks field map held back ").append(exceptions.size())
-                .append(exceptions.size() == 1 ? " source record" : " source records")
-                .append(". None of them has been filled in, defaulted or rounded; each stays out of the load until operations supplies the item below.\n\n");
+        md.append("The Summit Ridge -> AdviceWorks field map raised ").append(exceptions.size())
+                .append(exceptions.size() == 1 ? " exception" : " exceptions")
+                .append(". None of them has been filled in, defaulted or rounded; the record or value each one names stays out of the load until operations supplies the item below.\n\n");
         if (exceptions.isEmpty()) {
             return md.toString();
         }

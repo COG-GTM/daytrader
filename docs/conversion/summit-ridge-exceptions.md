@@ -6,7 +6,7 @@ Generated from the sample export by `ExceptionReport` (step 4); `ExceptionReport
 mvn -q compile && java -cp target/classes:<javaee-api jar> com.ibm.websphere.samples.daytrader.conversion.ExceptionReport
 ```
 
-The Summit Ridge -> AdviceWorks field map held back 7 source records. None of them has been filled in, defaulted or rounded; each stays out of the load until operations supplies the item below.
+The Summit Ridge -> AdviceWorks field map raised 7 exceptions. None of them has been filled in, defaulted or rounded; the record or value each one names stays out of the load until operations supplies the item below.
 
 | Exception | Count |
 |---|---|
