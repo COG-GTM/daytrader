@@ -10,7 +10,7 @@ Summit Ridge export with what `SummitRidgeLoader` wrote to `ACCOUNTEJB` / `HOLDI
 |---|---|---|
 | Accounts | rows in `accounts.csv` | `ACCOUNTEJB` rows (by `PROFILE_USERID`) |
 | Positions | rows in `holdings.csv` | `HOLDINGEJB` rows, matched to the source lot by account + symbol |
-| Market value | sum of `market_value` in `holdings.csv` | loaded `QUANTITY` x source `price` (the conversion does not write quotes) |
+| Market value | sum of `market_value` in `holdings.csv` | each loaded lot's `QUANTITY` x its source lot's `market_price` (the conversion does not write quotes) |
 | Cash | sum of `amount` in `cash.csv` | sum of `ACCOUNTEJB.BALANCE` (`OPENBALANCE` must equal it) |
 
 For each measure the report shows source, held out (field-map exceptions), source converted
@@ -23,9 +23,11 @@ is ever guessed.
 Whole accounts are held out the way the loader holds them out: an account with any `accounts.csv` or
 `cash.csv` exception (missing or rejected cash, a cash total over DECIMAL(14,2), an invalid field, ...) is
 counted as held out under that exception together with all of its holdings and cash. Holdings and cash of an
-account that was itself rejected are held out as ACCOUNT_NOT_CONVERTED. Loaded positions are priced from
-a converted lot; a held-out lot's price is used only for a position that no lot converted into (a loaded
-position that is itself a break).
+account that was itself rejected are held out as ACCOUNT_NOT_CONVERTED. Each loaded lot is valued at
+the `market_price` of the converted source lot it matches (quantity @ unit cost), so split lots keep their own
+prices; a loaded lot that matches none (already a lot break) uses the source lots' price only when they all
+share one. Held-out lots value only a position that no lot converted into (a loaded position that is itself
+a break).
 
 Record-level checks run as well, so offsetting errors that net to zero are still breaks: per account
 (present once, balance, open balance) and per position (quantity, cost basis, each lot's quantity and

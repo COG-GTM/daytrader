@@ -111,8 +111,9 @@ public final class SummitRidgeReconciler {
         }
 
         Map<String, Position> expectedPositions = new LinkedHashMap<String, Position>();
-        Map<String, BigDecimal> sourcePrices = new LinkedHashMap<String, BigDecimal>();
-        Set<String> convertedPrices = new LinkedHashSet<String>();
+        // Source market_price per lot (quantity @ unit cost); loaded lots are valued at the price of the lot they match.
+        Map<String, Map<String, List<BigDecimal>>> convertedLotPrices = new LinkedHashMap<String, Map<String, List<BigDecimal>>>();
+        Map<String, Map<String, List<BigDecimal>>> heldOutLotPrices = new LinkedHashMap<String, Map<String, List<BigDecimal>>>();
         for (Row row : export.getHoldings()) {
             String accountNumber = row.get("account_number");
             String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
@@ -123,13 +124,9 @@ public final class SummitRidgeReconciler {
             source.positions++;
             source.marketValue = add(source.marketValue, marketValue);
             HeldOut entry = heldOut(row, heldOutByLocation, heldOutByAccount);
-            // Price loaded positions from converted lots; a held-out lot only prices a position nothing converted into.
-            if (price != null && !symbol.isEmpty() && (entry == null ? !convertedPrices.contains(key) : !sourcePrices.containsKey(key))) {
-                sourcePrices.put(key, price);
-                if (entry == null) {
-                    convertedPrices.add(key);
-                }
-            }
+            BigDecimal quantity = decimal(row.get("quantity"));
+            BigDecimal unitCost = decimal(row.get("unit_cost"));
+            addLotPrice(entry == null ? convertedLotPrices : heldOutLotPrices, key, Position.lot(quantity, unitCost), price);
             if (entry != null) {
                 held.positions++;
                 held.marketValue = add(held.marketValue, marketValue);
@@ -142,8 +139,6 @@ public final class SummitRidgeReconciler {
                 position = new Position(accountNumber, symbol);
                 expectedPositions.put(key, position);
             }
-            BigDecimal quantity = decimal(row.get("quantity"));
-            BigDecimal unitCost = decimal(row.get("unit_cost"));
             position.add(quantity, unitCost);
             position.marketValue = add(position.marketValue, marketValue);
             if (marketValue == null) {
@@ -191,12 +186,13 @@ public final class SummitRidgeReconciler {
             Position any = expected != null ? expected : actual;
             if (actual != null) {
                 loaded.positions += actual.count;
-                BigDecimal price = sourcePrices.get(key);
-                if (price == null) {
-                    breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "no source market_price to value the loaded position"));
+                // A converted position is valued only from converted lots; held-out lots value a position nothing converted into.
+                BigDecimal value = valueLots(actual, (expected != null ? convertedLotPrices : heldOutLotPrices).get(key));
+                if (value == null) {
+                    breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "a loaded lot matches no source lot with a market_price"));
                 } else {
-                    actual.marketValue = actual.quantity.multiply(price);
-                    loaded.marketValue = loaded.marketValue.add(actual.marketValue);
+                    actual.marketValue = value;
+                    loaded.marketValue = loaded.marketValue.add(value);
                 }
             }
             comparePositions(expected, actual, any, breaks);
@@ -297,6 +293,53 @@ public final class SummitRidgeReconciler {
         return entry != null ? entry : byAccount.get(row.get("account_number"));
     }
 
+    private static void addLotPrice(Map<String, Map<String, List<BigDecimal>>> prices, String key, String lot, BigDecimal price) {
+        Map<String, List<BigDecimal>> byLot = prices.get(key);
+        if (byLot == null) {
+            byLot = new LinkedHashMap<String, List<BigDecimal>>();
+            prices.put(key, byLot);
+        }
+        List<BigDecimal> lotPrices = byLot.get(lot);
+        if (lotPrices == null) {
+            lotPrices = new ArrayList<BigDecimal>();
+            byLot.put(lot, lotPrices);
+        }
+        lotPrices.add(price);
+    }
+
+    /**
+     * Sum of each loaded lot's quantity x the market_price of a distinct source lot it matches (quantity @ unit cost).
+     * A lot that matches none (already a lot break) is valued at the source lots' price when they all share one;
+     * otherwise, or when a matched lot has no price, the position cannot be valued and this returns null.
+     */
+    private static BigDecimal valueLots(Position loaded, Map<String, List<BigDecimal>> lotPrices) {
+        Map<String, List<BigDecimal>> unused = new LinkedHashMap<String, List<BigDecimal>>();
+        BigDecimal sharedPrice = null;
+        boolean shared = lotPrices != null;
+        if (lotPrices != null) {
+            for (Map.Entry<String, List<BigDecimal>> e : lotPrices.entrySet()) {
+                unused.put(e.getKey(), new ArrayList<BigDecimal>(e.getValue()));
+                for (BigDecimal price : e.getValue()) {
+                    if (price == null || (sharedPrice != null && sharedPrice.compareTo(price) != 0)) {
+                        shared = false;
+                    }
+                    sharedPrice = price == null ? sharedPrice : price;
+                }
+            }
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (int i = 0; i < loaded.lots.size(); i++) {
+            List<BigDecimal> prices = unused.get(loaded.lots.get(i));
+            BigDecimal price = prices == null || prices.isEmpty() ? (shared ? sharedPrice : null) : prices.remove(0);
+            BigDecimal quantity = loaded.lotQuantities.get(i);
+            if (price == null || quantity == null) {
+                return null;
+            }
+            total = total.add(quantity.multiply(price));
+        }
+        return total;
+    }
+
     private static String positionKey(String accountNumber, String symbol) {
         return accountNumber.length() + ":" + accountNumber + symbol;
     }
@@ -355,6 +398,7 @@ public final class SummitRidgeReconciler {
         BigDecimal costBasis = BigDecimal.ZERO;
         BigDecimal marketValue;
         final List<String> lots = new ArrayList<String>();
+        final List<BigDecimal> lotQuantities = new ArrayList<BigDecimal>();
 
         Position(String accountNumber, String symbol) {
             this.accountNumber = accountNumber;
@@ -372,9 +416,14 @@ public final class SummitRidgeReconciler {
             return value == null ? "?" : value.stripTrailingZeros().toPlainString();
         }
 
+        static String lot(BigDecimal quantity, BigDecimal unitPrice) {
+            return lot(quantity) + " @ " + lot(unitPrice);
+        }
+
         void add(BigDecimal rowQuantity, BigDecimal unitPrice) {
             BigDecimal rowCostBasis = rowQuantity == null || unitPrice == null ? null : rowQuantity.multiply(unitPrice);
-            lots.add(lot(rowQuantity) + " @ " + lot(unitPrice));
+            lots.add(lot(rowQuantity, unitPrice));
+            lotQuantities.add(rowQuantity);
             count++;
             quantity = rowQuantity == null || quantity == null ? null : quantity.add(rowQuantity);
             costBasis = rowCostBasis == null || costBasis == null ? null : costBasis.add(rowCostBasis);

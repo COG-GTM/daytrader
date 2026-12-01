@@ -273,6 +273,28 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void splitLotsAreEachValuedAtTheirOwnMarketPrice() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,5,150.00,05/03/2020,230.00,1150.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.MARKET_VALUE, "3464.00", "0", "3464.00", "3464.00");
+    }
+
+    @Test
+    void heldOutLotDoesNotPriceAConvertedLotWithoutAPrice() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,5,,05/03/2016,230.00,1150.00\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,,2314.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertFalse(report.isReconciled(), report.toString());
+        assertBreak(report, Measure.MARKET_VALUE, "SRA-1", "AAPL", "a loaded lot matches no source lot with a market_price");
+    }
+
+    @Test
     void offsettingLotPriceErrorsStillBreak() throws Exception {
         String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
         String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,100.00,05/03/2016,231.40,2314.00\n"
