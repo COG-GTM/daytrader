@@ -52,6 +52,9 @@ import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeExport.Row;
  */
 public final class SummitRidgeReconciler {
 
+    /** Same digit limit as SummitRidgeFieldMap applies to exported numbers. */
+    private static final int DECIMAL_DIGITS_MAX = 32;
+
     public ReconciliationReport reconcile(Connection conn, SummitRidgeExport export, ConversionResult result) throws SQLException {
         Map<String, HeldOut> heldOutByLocation = new LinkedHashMap<String, HeldOut>();
         List<HeldOut> heldOut = new ArrayList<HeldOut>();
@@ -298,10 +301,17 @@ public final class SummitRidgeReconciler {
         return accountNumber.length() + ":" + accountNumber + symbol;
     }
 
-    /** Exact value of an exported number, or null when blank or not a number. */
+    /**
+     * Exact value of an exported number, or null when blank, not a number, or over the field map's digit limit
+     * (an extreme exponent such as 1e999999999 cannot be added up or printed; the field map holds such rows out).
+     */
     private static BigDecimal decimal(String value) {
         try {
-            return value.isEmpty() ? null : new BigDecimal(value);
+            BigDecimal parsed = value.isEmpty() ? null : new BigDecimal(value);
+            if (parsed != null && (parsed.scale() > DECIMAL_DIGITS_MAX || parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX)) {
+                return null;
+            }
+            return parsed;
         } catch (NumberFormatException e) {
             return null;
         }

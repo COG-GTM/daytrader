@@ -321,6 +321,16 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void extremeExponentsAreHeldOutWithoutBreakingTheReport() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,150.00,05/03/2016,1e999999999,1e999999999\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,1e999999999,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertTrue(report.toString().contains("| SRA-1 |"), report.toString());
+    }
+
+    @Test
     void reportPrintsOneRowPerMeasureAndPerException() throws Exception {
         String text = loadSampleAndReconcile().toString();
         assertTrue(text.startsWith("RECONCILED: 0 breaks, 7 exceptions held out"), text);
