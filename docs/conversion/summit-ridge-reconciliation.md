@@ -1,0 +1,45 @@
+# Summit Ridge -> AdviceWorks reconciliation
+
+Step 3 of the Summit Ridge Advisors conversion (fictional demo data). `SummitRidgeReconciler` compares the raw
+Summit Ridge export with what `SummitRidgeLoader` wrote to `ACCOUNTEJB` / `HOLDINGEJB` and returns a
+`ReconciliationReport`.
+
+## Measures
+
+| Measure | Source | Loaded |
+|---|---|---|
+| Accounts | rows in `accounts.csv` | `ACCOUNTEJB` rows (by `PROFILE_USERID`) |
+| Positions | rows in `holdings.csv` | `HOLDINGEJB` rows, matched to the source lot by account + symbol |
+| Market value | sum of `market_value` in `holdings.csv` | loaded `QUANTITY` x source `price` (the conversion does not write quotes) |
+| Cash | sum of `amount` in `cash.csv` | sum of `ACCOUNTEJB.BALANCE` (`OPENBALANCE` must equal it) |
+
+For each measure the report shows source, held out (field-map exceptions), source converted
+(source - held out), loaded and difference. The target is a difference of 0 / $0.00 on every measure.
+
+Held-out exceptions (missing cost basis, missing symbol, invalid quantity, orphan rows, ...) are listed
+separately with the amounts they hold out; they are not breaks. They go to operations, and no cost basis
+is ever guessed.
+
+Record-level checks run as well, so offsetting errors that net to zero are still breaks: per account
+(present once, balance, open balance) and per position (quantity, cost basis, market value), plus any
+loaded row with no converted source row. `isReconciled()` is true only with zero differences and zero breaks.
+
+## Running it
+
+```
+mvn test-compile exec:java -Dexec.classpathScope=test \
+  -Dexec.mainClass=com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciliationRun
+```
+
+Reconciles `target/summit-ridge-testdb` (loading the sample first if it does not exist) and exits with
+status 1 if it does not balance. Result on the sample export:
+
+| Measure | Source | Held out | Source converted | Loaded | Difference |
+|---|---:|---:|---:|---:|---:|
+| Accounts | 6 | 0 | 6 | 6 | 0 |
+| Positions | 18 | 7 | 11 | 11 | 0 |
+| Market value | $707,717.28 | $395,970.03 | $311,747.25 | $311,747.25 | $0.00 |
+| Cash | $310,628.02 | $0.00 | $310,628.02 | $310,628.02 | $0.00 |
+
+0 breaks; 7 exceptions held out (2 MISSING_COST_BASIS, 1 COST_BASIS_PRECISION, 1 INVALID_QUANTITY,
+2 MISSING_SYMBOL, 1 ORPHAN_RECORD).

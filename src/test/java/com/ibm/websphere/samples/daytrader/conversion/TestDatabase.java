@@ -50,6 +50,11 @@ final class TestDatabase {
         return conn;
     }
 
+    /** Connects to an existing on-disk database without touching its schema or data. */
+    static Connection open(Path directory) throws SQLException {
+        return DriverManager.getConnection("jdbc:derby:" + directory.toAbsolutePath());
+    }
+
     static void drop(String name) {
         try {
             DriverManager.getConnection("jdbc:derby:memory:" + name + ";drop=true").close();

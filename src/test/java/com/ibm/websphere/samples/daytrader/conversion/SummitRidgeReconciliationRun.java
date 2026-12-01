@@ -1,0 +1,67 @@
+/**
+ * (C) Copyright IBM Corporation 2026.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.websphere.samples.daytrader.conversion;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+/**
+ * Reconciles the Summit Ridge sample export against the on-disk Derby test database and prints the result.
+ *
+ * <pre>mvn test-compile exec:java -Dexec.classpathScope=test \
+ *   -Dexec.mainClass=com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciliationRun</pre>
+ *
+ * Reconciles the database {@link SummitRidgeTestDatabaseRun} left at target/summit-ridge-testdb (or the
+ * path given as the first argument); if there is none yet, creates it and loads the sample export first.
+ * Exits with status 1 when the reconciliation does not balance.
+ */
+public final class SummitRidgeReconciliationRun {
+
+    public static void main(String[] args) throws Exception {
+        Path directory = Paths.get(args.length > 0 ? args[0] : "target/summit-ridge-testdb");
+        SummitRidgeExport export = SummitRidgeExport.readSample();
+        ConversionResult result = new SummitRidgeFieldMap().map(export);
+        ReconciliationReport report;
+        boolean loadedNow = !Files.exists(directory);
+        Connection conn = loadedNow ? TestDatabase.onDisk(directory) : TestDatabase.open(directory);
+        try {
+            if (loadedNow) {
+                new SummitRidgeLoader().load(conn, result);
+            }
+            report = new SummitRidgeReconciler().reconcile(conn, export, result);
+        } finally {
+            conn.close();
+            shutdown();
+        }
+        System.out.println("Summit Ridge -> AdviceWorks reconciliation: " + directory.toAbsolutePath() + (loadedNow ? " (loaded now)" : ""));
+        System.out.print(report);
+        if (!report.isReconciled()) {
+            System.exit(1);
+        }
+    }
+
+    private static void shutdown() {
+        try {
+            DriverManager.getConnection("jdbc:derby:;shutdown=true").close();
+        } catch (SQLException expected) {
+            // Derby reports a clean shutdown as SQLState XJ015.
+        }
+    }
+}
