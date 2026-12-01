@@ -166,6 +166,11 @@ class ExceptionReportTest {
         ConversionException e = new ConversionException(Code.ORPHAN_RECORD, "SRA-\u202E101", "cash.csv:2", "", "no account");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
         assertTrue(md.contains("| SRA-\\<U+202E\\>101 |") && md.indexOf('\u202E') < 0, md);
+        ConversionException spans = new ConversionException(Code.INVALID_FIELD, "SRA-1", "accounts.csv:\u20682", "",
+                "email 'a\u202E@b.com' see https://x.\u2067com");
+        String spanMd = new ExceptionReport(Collections.singletonList(spans)).toMarkdown();
+        assertTrue(spanMd.contains("<U+202E>") && spanMd.contains("<U+2067>") && spanMd.contains("<U+2068>")
+                && spanMd.indexOf('\u202E') < 0 && spanMd.indexOf('\u2067') < 0 && spanMd.indexOf('\u2068') < 0, spanMd);
     }
 
     @Test

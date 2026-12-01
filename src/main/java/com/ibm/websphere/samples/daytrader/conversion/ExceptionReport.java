@@ -186,14 +186,27 @@ public final class ExceptionReport {
             fence.append('`');
         }
         String pad = token.startsWith("`") || token.endsWith("`") ? " " : "";
-        return fence + pad + token.replace("|", "\\|") + pad + fence;
+        return fence + pad + showBidiControls(token).replace("|", "\\|") + pad + fence;
+    }
+
+    private static String showBidiControls(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (BIDI_CONTROLS.indexOf(c) >= 0) {
+                out.append(String.format("<U+%04X>", (int) c));
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
     }
 
     private static String code(String value) {
         if (value == null || value.isEmpty()) {
             return "-";
         }
-        return "`" + value.replace('`', '\'').replace("|", "\\|").replace("\r", " ").replace("\n", " ") + "`";
+        return "`" + showBidiControls(value).replace('`', '\'').replace("|", "\\|").replace("\r", " ").replace("\n", " ") + "`";
     }
 
     /** Prints the operations report for the bundled sample export. */
