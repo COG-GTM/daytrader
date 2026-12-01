@@ -138,6 +138,13 @@ class ExceptionReportTest {
     }
 
     @Test
+    void characterReferencesRenderLiterally() {
+        ConversionException e = new ConversionException(Code.ORPHAN_RECORD, "SRA-&#49;00101", "holdings.csv:9", "", "R&amp;D");
+        String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
+        assertTrue(md.contains("| SRA-\\&#49;00101 |") && md.contains("R\\&amp;D"), md);
+    }
+
+    @Test
     void bareLinksAndEmailsAreNeverClickable() {
         ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "SRA-4", "holdings.csv:5", "",
                 "no ticker for CUSIP 2 (see www.evil.example or https://evil.example/a|b or ops@evil.example or http://x/`y`)");

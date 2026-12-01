@@ -37,7 +37,7 @@ public final class ExceptionReport {
     private static final Map<Code, String> OPERATIONS_MUST_SUPPLY = new EnumMap<Code, String>(Code.class);
 
     /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
-    private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|";
+    private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
     /** Text that GFM autolinks even when escaped; shown as a code span so it is never clickable. */
     private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|[\\w.+-]+@[\\w-]+\\.[\\w.-]+");
