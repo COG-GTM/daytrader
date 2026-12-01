@@ -67,7 +67,7 @@ public final class SummitRidgeReconciler {
 
     /**
      * With {@code dedicatedDatabase}, the database holds only this conversion, so any account outside the export and any
-     * holding without an account is a break too; otherwise loaded rows are checked only within the export's accounts.
+     * holding or profile without an account is a break too; otherwise loaded rows are checked only within the export's accounts.
      */
     public ReconciliationReport reconcile(Connection conn, SummitRidgeExport export, ConversionResult result, boolean dedicatedDatabase)
             throws SQLException {
@@ -262,6 +262,13 @@ public final class SummitRidgeReconciler {
                     breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(userId), "",
                             "ACCOUNTEJB " + rs.getInt(1) + " is in the conversion database but not in the export"));
                 }
+            }
+            rs.close();
+            rs = stmt.executeQuery("select p.userid from accountprofileejb p "
+                    + "where not exists (select 1 from accountejb a where a.profile_userid = p.userid) order by p.userid");
+            while (rs.next()) {
+                breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(rs.getString(1)), "",
+                        "ACCOUNTPROFILEEJB row has no account"));
             }
             rs.close();
             rs = stmt.executeQuery("select h.holdingid, h.account_accountid, h.quote_symbol from holdingejb h "

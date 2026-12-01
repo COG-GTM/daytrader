@@ -43,7 +43,9 @@ mvn test-compile exec:java -Dexec.classpathScope=test \
 
 Reconciles `target/summit-ridge-testdb` (if it does not exist, loads the sample into an in-memory database
 instead, so the loader command can still create it) and exits with
-status 1 if it does not balance. Result on the sample export:
+status 1 if it does not balance. A path given as an argument must exist. The database is treated as holding
+only this conversion: any account outside the export, and any holding or profile without an account, is a
+break. Add `--shared` to check only the export's accounts in a database that also holds other accounts. Result on the sample export:
 
 | Measure | Source | Held out | Source converted | Loaded | Difference |
 |---|---:|---:|---:|---:|---:|

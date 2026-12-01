@@ -179,11 +179,13 @@ class SummitRidgeReconcilerTest {
         execute("insert into accountprofileejb (userid) values ('uid:0')");
         execute("insert into accountejb (accountid, profile_userid, balance, openbalance, logincount, logoutcount) values (900, 'uid:0', 0, 0, 0, 0)");
         execute("insert into holdingejb (holdingid, account_accountid, quote_symbol, quantity, purchaseprice) values (900, 999, 'IBM', 1, 1.00)");
+        execute("insert into accountprofileejb (userid) values ('SRA-100888')");
         assertTrue(reconcile().isReconciled(), "export-scoped reconciliation ignores rows outside the export");
         ReconciliationReport report = new SummitRidgeReconciler().reconcile(conn, export, result, true);
         assertFalse(report.isReconciled());
         assertBreak(report, Measure.ACCOUNTS, "uid:0", "", "ACCOUNTEJB 900 is in the conversion database but not in the export");
         assertBreak(report, Measure.POSITIONS, "ACCOUNTEJB 999", "IBM", "HOLDINGEJB 900 has no account");
+        assertBreak(report, Measure.ACCOUNTS, "SRA-100888", "", "ACCOUNTPROFILEEJB row has no account");
     }
 
     @Test
