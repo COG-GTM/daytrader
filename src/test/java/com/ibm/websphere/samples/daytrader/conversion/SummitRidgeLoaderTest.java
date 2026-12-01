@@ -208,6 +208,18 @@ class SummitRidgeLoaderTest {
     }
 
     @Test
+    void heldOutAccountAlreadyLoadedStillRefusesTheLoad() throws Exception {
+        String accounts = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n"
+                + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        new SummitRidgeLoader().load(conn, new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts),
+                new StringReader("account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n"),
+                new StringReader("account_number,cash_type,amount,as_of_date\nSRA-1,CORE,100.00,11/27/2026\n"))));
+        SQLException refused = assertThrows(SQLException.class, () -> loadSmallExport("SRA-2,CORE,5.00,11/27/2026\n"));
+        assertTrue(refused.getMessage().contains("SRA-1"));
+        assertEquals(0, count("select count(*) from accountprofileejb where userid = 'SRA-2'"));
+    }
+
+    @Test
     void holdingExceptionDoesNotHoldOutItsAccount() throws Exception {
         LoadReport report = loadSample();
         assertEquals(Collections.emptyList(), report.getAccountsHeldOut());

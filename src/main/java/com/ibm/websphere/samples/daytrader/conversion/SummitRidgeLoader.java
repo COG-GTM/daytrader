@@ -79,7 +79,9 @@ public final class SummitRidgeLoader {
         boolean autoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
         try {
-            List<String> existing = existingUserIds(conn, userIds);
+            List<String> mappedUserIds = new ArrayList<String>(userIds);
+            mappedUserIds.addAll(heldOut);
+            List<String> existing = existingUserIds(conn, mappedUserIds);
             if (!existing.isEmpty()) {
                 throw new SQLException("Refusing to load: account numbers already in ACCOUNTPROFILEEJB " + existing);
             }
