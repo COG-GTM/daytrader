@@ -50,6 +50,8 @@ public final class SummitRidgeFieldMap {
     public static final ZoneId SOURCE_ZONE = ZoneId.of("America/New_York");
     /** Scale of the AdviceWorks money columns (DECIMAL(14,2)). */
     public static final int MONEY_SCALE = 2;
+    /** Largest magnitude a DECIMAL(14,2) money column holds. */
+    public static final BigDecimal MONEY_MAX = new BigDecimal("999999999999.99");
 
     public ConversionResult map(SummitRidgeExport export) {
         List<ConversionException> exceptions = new ArrayList<ConversionException>();
@@ -128,6 +130,11 @@ public final class SummitRidgeFieldMap {
                         "no cash line in cash.csv; balance left unset"));
                 continue;
             }
+            if (!fitsMoneyColumn(balance)) {
+                exceptions.add(new ConversionException(Code.INVALID_FIELD, mapped.getSourceAccountNumber(), ACCOUNTS + mapped.getSourceAccountNumber(), "",
+                        "cash total " + balance.toPlainString() + " exceeds DECIMAL(14,2); balance left unset"));
+                continue;
+            }
             mapped.getAccount().setBalance(balance);
             mapped.getAccount().setOpenBalance(balance);
         }
@@ -175,6 +182,11 @@ public final class SummitRidgeFieldMap {
             return;
         }
 
+        if (!fitsMoneyColumn(unitCost)) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, identifier, "unit_cost " + unitCost.toPlainString() + " exceeds DECIMAL(14,2)"));
+            return;
+        }
+
         Date acquired = parseDate(row, "acquired_date", exceptions, identifier);
         if (acquired == null) {
             return;
@@ -208,7 +220,15 @@ public final class SummitRidgeFieldMap {
             exceptions.add(exception(Code.INVALID_FIELD, row, identifier, column + " " + value.toPlainString() + " has fractional cents"));
             return null;
         }
+        if (value != null && !fitsMoneyColumn(value)) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, identifier, column + " " + value.toPlainString() + " exceeds DECIMAL(14,2)"));
+            return null;
+        }
         return value;
+    }
+
+    private static boolean fitsMoneyColumn(BigDecimal value) {
+        return value.abs().compareTo(MONEY_MAX) <= 0;
     }
 
     private static BigDecimal parseDecimal(Row row, String column, List<ConversionException> exceptions, String identifier, Code code) {
