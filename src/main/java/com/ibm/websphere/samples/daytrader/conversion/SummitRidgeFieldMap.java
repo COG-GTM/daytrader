@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
@@ -133,7 +134,7 @@ public final class SummitRidgeFieldMap {
     }
 
     private void mapHolding(Row row, Map<String, MappedAccount> accounts, List<ConversionException> exceptions) {
-        String symbol = row.get("symbol").toUpperCase();
+        String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
         String cusip = row.get("cusip");
         String identifier = symbol.isEmpty() ? cusip : symbol;
         MappedAccount account = accounts.get(row.get("account_number"));
