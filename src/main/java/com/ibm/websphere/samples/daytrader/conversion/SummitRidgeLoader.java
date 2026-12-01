@@ -1,0 +1,219 @@
+/**
+ * (C) Copyright IBM Corporation 2026.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.websphere.samples.daytrader.conversion;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedAccount;
+import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedHolding;
+import com.ibm.websphere.samples.daytrader.entities.AccountDataBean;
+import com.ibm.websphere.samples.daytrader.entities.AccountProfileDataBean;
+import com.ibm.websphere.samples.daytrader.entities.HoldingDataBean;
+
+/**
+ * Writes a {@link ConversionResult} into the AdviceWorks (DayTrader) schema over plain JDBC.
+ *
+ * <p>Only mapped records are written; every field-map exception stays out of the load and is reported.
+ * The load is one transaction: it is refused before anything is written if a converted account number
+ * already exists, and rolled back on any error. ACCOUNTID and HOLDINGID come from KEYGENEJB the same way
+ * {@code KeySequenceDirect} allocates them, so the application keeps generating unique keys afterwards.
+ */
+public final class SummitRidgeLoader {
+
+    static final String ACCOUNT_KEY = "account";
+    static final String HOLDING_KEY = "holding";
+
+    private static final String INSERT_PROFILE = "insert into accountprofileejb (userid, passwd, fullname, address, email, creditcard) values (?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_ACCOUNT = "insert into accountejb (accountid, profile_userid, creationdate, openbalance, balance, lastlogin, logincount, logoutcount) "
+            + "values (?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_HOLDING = "insert into holdingejb (holdingid, account_accountid, quote_symbol, quantity, purchaseprice, purchasedate) values (?, ?, ?, ?, ?, ?)";
+
+    public LoadReport load(Connection conn, ConversionResult result) throws SQLException {
+        List<String> userIds = new ArrayList<String>();
+        int holdingCount = 0;
+        for (MappedAccount mapped : result.getAccounts()) {
+            userIds.add(mapped.getSourceAccountNumber());
+            holdingCount += mapped.getHoldings().size();
+        }
+
+        boolean autoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try {
+            List<String> existing = existingUserIds(conn, userIds);
+            if (!existing.isEmpty()) {
+                throw new SQLException("Refusing to load: account numbers already in ACCOUNTPROFILEEJB " + existing);
+            }
+            int nextAccountId = reserveKeys(conn, ACCOUNT_KEY, userIds.size());
+            int nextHoldingId = reserveKeys(conn, HOLDING_KEY, holdingCount);
+
+            PreparedStatement profiles = conn.prepareStatement(INSERT_PROFILE);
+            PreparedStatement accounts = conn.prepareStatement(INSERT_ACCOUNT);
+            PreparedStatement holdings = conn.prepareStatement(INSERT_HOLDING);
+            try {
+                for (MappedAccount mapped : result.getAccounts()) {
+                    AccountDataBean account = mapped.getAccount();
+                    account.setAccountID(nextAccountId++);
+                    addProfile(profiles, mapped.getProfile());
+                    addAccount(accounts, account);
+                    for (MappedHolding mappedHolding : mapped.getHoldings()) {
+                        HoldingDataBean holding = mappedHolding.getHolding();
+                        holding.setHoldingID(nextHoldingId++);
+                        addHolding(holdings, holding, account.getAccountID());
+                    }
+                }
+                profiles.executeBatch();
+                accounts.executeBatch();
+                holdings.executeBatch();
+            } finally {
+                profiles.close();
+                accounts.close();
+                holdings.close();
+            }
+            conn.commit();
+        } catch (SQLException | RuntimeException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(autoCommit);
+        }
+
+        return readBack(conn, userIds, result.getExceptions());
+    }
+
+    /** Reserves {@code count} consecutive keys from KEYGENEJB and returns the first. */
+    static int reserveKeys(Connection conn, String keyName, int count) throws SQLException {
+        PreparedStatement select = conn.prepareStatement("select keyval from keygenejb where keyname = ? for update");
+        try {
+            select.setString(1, keyName);
+            ResultSet rs = select.executeQuery();
+            if (!rs.next()) {
+                throw new SQLException("KEYGENEJB has no '" + keyName + "' key");
+            }
+            int first = rs.getInt(1);
+            rs.close();
+            PreparedStatement update = conn.prepareStatement("update keygenejb set keyval = ? where keyname = ?");
+            try {
+                update.setInt(1, first + count);
+                update.setString(2, keyName);
+                update.executeUpdate();
+            } finally {
+                update.close();
+            }
+            return first;
+        } finally {
+            select.close();
+        }
+    }
+
+    private static void addProfile(PreparedStatement stmt, AccountProfileDataBean profile) throws SQLException {
+        stmt.setString(1, profile.getUserID());
+        stmt.setString(2, profile.getPassword());
+        stmt.setString(3, profile.getFullName());
+        stmt.setString(4, profile.getAddress());
+        stmt.setString(5, profile.getEmail());
+        stmt.setString(6, profile.getCreditCard());
+        stmt.addBatch();
+    }
+
+    private static void addAccount(PreparedStatement stmt, AccountDataBean account) throws SQLException {
+        stmt.setInt(1, account.getAccountID());
+        stmt.setString(2, account.getProfileID());
+        stmt.setTimestamp(3, timestamp(account.getCreationDate()));
+        stmt.setBigDecimal(4, account.getOpenBalance());
+        stmt.setBigDecimal(5, account.getBalance());
+        stmt.setTimestamp(6, timestamp(account.getLastLogin()));
+        stmt.setInt(7, account.getLoginCount());
+        stmt.setInt(8, account.getLogoutCount());
+        stmt.addBatch();
+    }
+
+    private static void addHolding(PreparedStatement stmt, HoldingDataBean holding, int accountId) throws SQLException {
+        stmt.setInt(1, holding.getHoldingID());
+        stmt.setInt(2, accountId);
+        stmt.setString(3, holding.getQuoteID());
+        stmt.setDouble(4, holding.getQuantity());
+        stmt.setBigDecimal(5, holding.getPurchasePrice());
+        stmt.setTimestamp(6, timestamp(holding.getPurchaseDate()));
+        stmt.addBatch();
+    }
+
+    private static Timestamp timestamp(Date date) {
+        return date == null ? null : new Timestamp(date.getTime());
+    }
+
+    private static List<String> existingUserIds(Connection conn, List<String> userIds) throws SQLException {
+        List<String> existing = new ArrayList<String>();
+        PreparedStatement stmt = conn.prepareStatement("select userid from accountprofileejb where userid = ?");
+        try {
+            for (String userId : userIds) {
+                stmt.setString(1, userId);
+                ResultSet rs = stmt.executeQuery();
+                if (rs.next()) {
+                    existing.add(userId);
+                }
+                rs.close();
+            }
+        } finally {
+            stmt.close();
+        }
+        return existing;
+    }
+
+    private static LoadReport readBack(Connection conn, List<String> userIds, List<ConversionException> exceptions) throws SQLException {
+        int accounts = 0;
+        int holdings = 0;
+        int accountsWithCash = 0;
+        BigDecimal cash = BigDecimal.ZERO.setScale(SummitRidgeFieldMap.MONEY_SCALE);
+        PreparedStatement accountStmt = conn.prepareStatement(
+                "select a.accountid, a.balance from accountejb a join accountprofileejb p on p.userid = a.profile_userid where a.profile_userid = ?");
+        PreparedStatement holdingStmt = conn.prepareStatement("select count(*) from holdingejb where account_accountid = ?");
+        try {
+            for (String userId : userIds) {
+                accountStmt.setString(1, userId);
+                ResultSet rs = accountStmt.executeQuery();
+                while (rs.next()) {
+                    accounts++;
+                    BigDecimal balance = rs.getBigDecimal(2);
+                    if (balance != null) {
+                        accountsWithCash++;
+                        cash = cash.add(balance);
+                    }
+                    holdingStmt.setInt(1, rs.getInt(1));
+                    ResultSet count = holdingStmt.executeQuery();
+                    count.next();
+                    holdings += count.getInt(1);
+                    count.close();
+                }
+                rs.close();
+            }
+        } finally {
+            accountStmt.close();
+            holdingStmt.close();
+        }
+        if (!conn.getAutoCommit()) {
+            conn.commit();
+        }
+        return new LoadReport(accounts, holdings, accountsWithCash, cash, exceptions);
+    }
+}
