@@ -147,9 +147,9 @@ class SummitRidgeConversionPagesTest {
         stmt.close();
         String html = ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-100215");
         assertTrue(html.contains("no profile in AdviceWorks"), html);
-        assertTrue(html.contains("<td>JPM</td>"), html);
-        assertTrue(html.contains("$21,260.00"), "loaded holding still valued: " + html);
-        assertTrue(html.contains("$1,749.60"), "loaded cash still shown: " + html);
+        String holdings = html.substring(html.indexOf("<table id=\"holdings\">"), html.indexOf("</table>", html.indexOf("<table id=\"holdings\">")));
+        assertTrue(Pattern.compile("<td>JPM</td>.*<td class=\"num\">\\$21,260\\.00</td></tr>").matcher(holdings).find(), "loaded holding still valued: " + holdings);
+        assertTrue(html.contains("<table id=\"cash\"><tbody><tr><td>Account balance</td><td class=\"num\">$1,749.60</td>"), "loaded cash still shown: " + html);
     }
 
     @Test
