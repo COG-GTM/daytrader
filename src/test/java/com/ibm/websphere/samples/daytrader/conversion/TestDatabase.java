@@ -42,17 +42,23 @@ final class TestDatabase {
     }
 
     static Connection onDisk(Path directory) throws SQLException, IOException {
-        if (directory.toString().indexOf(';') >= 0) {
-            throw new IllegalArgumentException("Test database path must not contain ';' (Derby reads it as a URL attribute): " + directory);
-        }
-        Connection conn = DriverManager.getConnection("jdbc:derby:" + directory.toAbsolutePath() + ";create=true");
+        Connection conn = DriverManager.getConnection(url(directory) + ";create=true");
         createSchema(conn);
         return conn;
     }
 
     /** Connects to an existing on-disk database without touching its schema or data. */
     static Connection open(Path directory) throws SQLException {
-        return DriverManager.getConnection("jdbc:derby:" + directory.toAbsolutePath());
+        return DriverManager.getConnection(url(directory));
+    }
+
+    /** Derby reads ';' in a URL as the start of attributes (e.g. restoreFrom), so a path must not contain one. */
+    static String url(Path directory) {
+        String path = directory.toAbsolutePath().toString();
+        if (path.indexOf(';') >= 0) {
+            throw new IllegalArgumentException("Database path must not contain ';': " + path);
+        }
+        return "jdbc:derby:" + path;
     }
 
     static void drop(String name) {
