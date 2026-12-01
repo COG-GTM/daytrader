@@ -53,7 +53,7 @@ final class TestDatabase {
         return DriverManager.getConnection(url(directory));
     }
 
-    private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]");
 
     /** Control characters in a path are shown as '?' so a path cannot rewrite console output. */
     static String printable(String path) {

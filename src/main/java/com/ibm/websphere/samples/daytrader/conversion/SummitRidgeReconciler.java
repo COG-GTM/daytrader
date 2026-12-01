@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -254,17 +255,34 @@ public final class SummitRidgeReconciler {
         }
     }
 
+    /** Compared in Java: SQL '=' ignores trailing spaces, so a padded account ID would still look linked. */
+    private static List<String> profilesWithoutAccount(Statement stmt) throws SQLException {
+        Set<String> owners = new HashSet<String>();
+        // accountid keeps Derby off the ACCOUNT_USERID index, which can hold the unpadded key.
+        ResultSet rs = stmt.executeQuery("select accountid, profile_userid from accountejb");
+        while (rs.next()) {
+            owners.add(rs.getString(2));
+        }
+        rs.close();
+        List<String> orphans = new ArrayList<String>();
+        rs = stmt.executeQuery("select userid from accountprofileejb order by userid");
+        while (rs.next()) {
+            if (!owners.contains(rs.getString(1))) {
+                orphans.add(rs.getString(1));
+            }
+        }
+        rs.close();
+        return orphans;
+    }
+
     private static void addProfilesWithoutAccount(Connection conn, Set<String> accountNumbers, List<Break> breaks) throws SQLException {
         Statement stmt = conn.createStatement();
         try {
-            ResultSet rs = stmt.executeQuery("select p.userid from accountprofileejb p "
-                    + "where not exists (select 1 from accountejb a where a.profile_userid = p.userid) order by p.userid");
-            while (rs.next()) {
-                if (accountNumbers.contains(rs.getString(1))) {
-                    breaks.add(new Break(Measure.ACCOUNTS, rs.getString(1), "", "ACCOUNTPROFILEEJB row has no account"));
+            for (String userId : profilesWithoutAccount(stmt)) {
+                if (accountNumbers.contains(userId)) {
+                    breaks.add(new Break(Measure.ACCOUNTS, userId, "", "ACCOUNTPROFILEEJB row has no account"));
                 }
             }
-            rs.close();
         } finally {
             stmt.close();
         }
@@ -291,13 +309,9 @@ public final class SummitRidgeReconciler {
                 }
             }
             rs.close();
-            rs = stmt.executeQuery("select p.userid from accountprofileejb p "
-                    + "where not exists (select 1 from accountejb a where a.profile_userid = p.userid) order by p.userid");
-            while (rs.next()) {
-                breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(rs.getString(1)), "",
-                        "ACCOUNTPROFILEEJB row has no account"));
+            for (String userId : profilesWithoutAccount(stmt)) {
+                breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(userId), "", "ACCOUNTPROFILEEJB row has no account"));
             }
-            rs.close();
             rs = stmt.executeQuery("select h.holdingid, h.account_accountid, h.quote_symbol from holdingejb h "
                     + "where not exists (select 1 from accountejb a where a.accountid = h.account_accountid) order by h.holdingid");
             while (rs.next()) {

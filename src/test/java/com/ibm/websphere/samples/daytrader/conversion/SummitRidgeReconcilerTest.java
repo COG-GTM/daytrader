@@ -211,6 +211,7 @@ class SummitRidgeReconcilerTest {
         assertBreak(shared, Measure.ACCOUNTS, "SRA-100101", "", "converted account is not in ACCOUNTEJB");
         ReconciliationReport dedicated = new SummitRidgeReconciler().reconcile(conn, export, result, true);
         assertMoney("0", dedicated.getLine(Measure.ACCOUNTS).getDifference());
+        assertBreak(shared, Measure.ACCOUNTS, "SRA-100101", "", "ACCOUNTPROFILEEJB row has no account");
         assertTrue(dedicated.getBreaks(Measure.ACCOUNTS).stream().anyMatch(b -> b.getAccountNumber().equals("SRA-100101 ")), dedicated.toString());
     }
 
@@ -376,7 +377,7 @@ class SummitRidgeReconcilerTest {
 
     @Test
     void markdownLinkSyntaxInDataIsEscaped() {
-        HeldOut link = new HeldOut(new ConversionException(Code.MISSING_SYMBOL, "[SRA-1](https://evil.example)", "![x](y)", "<b>holdings.csv</b>:2", "see www.evil.example"));
+        HeldOut link = new HeldOut(new ConversionException(Code.MISSING_SYMBOL, "[SRA-1](https://evil.example)", "![x](y)", "<b>holdings.csv</b>:2", "see _www.evil.example or ops@evil.example"));
         ReconciliationReport report = new ReconciliationReport(new EnumMap<Measure, Line>(Measure.class),
                 Collections.singletonList(new Break(Measure.POSITIONS, "[SRA-1](https://evil.example)", "AAPL", "detail")),
                 Collections.singletonList(link));
@@ -386,7 +387,7 @@ class SummitRidgeReconcilerTest {
         assertFalse(text.contains("https://"), text);
         assertTrue(text.contains("\\!\\[x\\]\\(y\\)"), text);
         assertTrue(text.contains("\\<b\\>holdings.csv\\</b\\>:2"), text);
-        assertTrue(text.contains("| see www\\[.\\]evil.example |"), text);
+        assertTrue(text.contains("| see _www\\[.\\]evil.example or ops\\[@\\]evil.example |"), text);
     }
 
     @Test
@@ -437,6 +438,7 @@ class SummitRidgeReconcilerTest {
         Break b = new Break(Measure.ACCOUNTS, "uid\u009b2J\u202e\u2028x", "", "detail");
         assertEquals("ACCOUNTS uid?2J??x: detail", b.toString());
         assertThrows(IllegalArgumentException.class, () -> TestDatabase.checkPath("target/db\u009b2J"));
+        TestDatabase.checkPath("target/caf\u200de-db");
     }
 
     @Test

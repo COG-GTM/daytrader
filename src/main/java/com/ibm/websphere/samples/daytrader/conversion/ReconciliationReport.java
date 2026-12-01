@@ -264,15 +264,15 @@ public final class ReconciliationReport {
 
     /**
      * Escapes Markdown link, image and HTML syntax (and pipes) so exported or loaded text renders as text, and defangs
-     * URLs ("[:]//", "www[.]") so autolinking viewers do not make them clickable.
+     * URLs and emails ("[:]//", "www[.]", "[@]") so autolinking viewers do not make them clickable.
      */
     private static String markdown(String value) {
-        String defanged = value.replace("://", "[:]//").replaceAll("(?i)\\bwww\\.", "www[.]");
+        String defanged = value.replace("://", "[:]//").replace("@", "[@]").replaceAll("(?i)www\\.", "www[.]");
         return printable(defanged.replaceAll("([\\\\\\[\\]()<>`!|])", "\\\\$1"));
     }
 
     /** Loaded or exported values can hold terminal control characters; show them as '?' so they cannot rewrite the report. */
     private static String printable(String value) {
-        return value.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", "?");
+        return value.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]", "?");
     }
 }
