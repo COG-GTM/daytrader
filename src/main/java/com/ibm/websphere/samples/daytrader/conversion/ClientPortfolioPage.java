@@ -122,13 +122,6 @@ public final class ClientPortfolioPage {
         StringBuilder body = new StringBuilder();
         body.append("<header class=\"aw\"><div class=\"brand\">AdviceWorks</div><div>Client Portfolio</div></header>\n<main>\n");
         body.append(demoBanner()).append(nav(accountNumber, "adviceworks"));
-        if (profile == null) {
-            body.append("<h1 id=\"client-name\">").append(escape(source.get("registration_name"))).append("</h1>\n")
-                    .append("<p id=\"not-loaded\">This client has no profile in AdviceWorks.</p>\n").append(heldOutSection(result, accountNumber))
-                    .append(breaksSection(report, accountNumber)).append("</main>\n");
-            return Html.page("AdviceWorks - " + accountNumber, "adviceworks", AW_CSS, body.toString());
-        }
-
         LotPrices prices = new LotPrices(export, result, accountNumber);
         PreparedStatement accountStmt = conn.prepareStatement("select accountid, creationdate, openbalance, balance from accountejb where profile_userid = ? order by accountid");
         PreparedStatement holdingStmt = conn.prepareStatement(
@@ -138,10 +131,12 @@ public final class ClientPortfolioPage {
         int positions = 0;
         StringBuilder holdings = new StringBuilder();
         StringBuilder facts = new StringBuilder();
+        boolean anyAccount = false;
         try {
             accountStmt.setString(1, accountNumber);
             ResultSet accounts = accountStmt.executeQuery();
             while (accounts.next()) {
+                anyAccount = true;
                 int accountId = accounts.getInt(1);
                 BigDecimal balance = accounts.getBigDecimal(4);
                 cash = balance == null ? cash : cash == null ? balance : cash.add(balance);
@@ -172,9 +167,19 @@ public final class ClientPortfolioPage {
             holdingStmt.close();
         }
 
-        body.append("<h1 id=\"client-name\">").append(escape(profile[0])).append("</h1>\n");
-        body.append("<table class=\"facts\"><tbody>\n").append(fact("User ID", accountNumber)).append(facts).append(fact("Address", profile[1]))
-                .append(fact("Email", profile[2])).append("</tbody></table>\n");
+        if (profile == null && !anyAccount) {
+            body.append("<h1 id=\"client-name\">").append(escape(source.get("registration_name"))).append("</h1>\n")
+                    .append("<p id=\"not-loaded\">This client has no profile in AdviceWorks.</p>\n").append(heldOutSection(result, accountNumber))
+                    .append(breaksSection(report, accountNumber)).append("</main>\n");
+            return Html.page("AdviceWorks - " + accountNumber, "adviceworks", AW_CSS, body.toString());
+        }
+        // An account loaded without its profile is still shown, so the page carries the same amounts the reconciler counts.
+        body.append("<h1 id=\"client-name\">").append(escape(profile == null ? source.get("registration_name") : profile[0])).append("</h1>\n");
+        if (profile == null) {
+            body.append("<p id=\"not-loaded\">This client has no profile in AdviceWorks; its account rows are shown below.</p>\n");
+        }
+        body.append("<table class=\"facts\"><tbody>\n").append(fact("User ID", accountNumber)).append(facts)
+                .append(fact("Address", profile == null ? null : profile[1])).append(fact("Email", profile == null ? null : profile[2])).append("</tbody></table>\n");
         body.append("<h2>Holdings</h2>\n<table id=\"holdings\">\n<thead><tr><th>Holding ID</th><th>Purchase date</th><th>Symbol</th><th class=\"num\">Quantity</th>"
                 + "<th class=\"num\">Purchase price</th><th class=\"num\">Cost basis</th><th class=\"num\">Price*</th><th class=\"num\">Market value*</th></tr></thead>\n<tbody>\n")
                 .append(holdings).append("</tbody>\n</table>\n");

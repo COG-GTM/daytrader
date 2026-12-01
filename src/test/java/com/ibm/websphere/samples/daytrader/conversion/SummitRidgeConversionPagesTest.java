@@ -140,6 +140,19 @@ class SummitRidgeConversionPagesTest {
     }
 
     @Test
+    void adviceWorksViewShowsLoadedRowsOfAnAccountWithoutAProfile() throws Exception {
+        new SummitRidgeLoader().load(conn, result);
+        Statement stmt = conn.createStatement();
+        stmt.executeUpdate("delete from accountprofileejb where userid = 'SRA-100215'");
+        stmt.close();
+        String html = ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-100215");
+        assertTrue(html.contains("no profile in AdviceWorks"), html);
+        assertTrue(html.contains("<td>JPM</td>"), html);
+        assertTrue(html.contains("$21,260.00"), "loaded holding still valued: " + html);
+        assertTrue(html.contains("$1,749.60"), "loaded cash still shown: " + html);
+    }
+
+    @Test
     void unknownAccountsRenderNothing() throws Exception {
         assertNull(ClientPortfolioPage.renderSummitRidge(export, result, "SRA-999999"));
         assertNull(ClientPortfolioPage.renderSummitRidge(export, result, null));
