@@ -32,6 +32,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Collections;
 import java.util.Map;
+import java.util.TimeZone;
 
 import javax.ejb.EJBException;
 import javax.validation.Validation;
@@ -110,6 +111,31 @@ class SummitRidgeLoaderTest {
         rs.close();
 
         assertEquals(new BigDecimal("1749.60"), decimal("select balance from accountejb where profile_userid = 'SRA-100215'"));
+    }
+
+    @Test
+    void writesSourceDatesOnTheirSourceDayInAnyJvmZone() throws Exception {
+        TimeZone original = TimeZone.getDefault();
+        try {
+            // West of Eastern, an instant-based write would land on the previous evening.
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"));
+            loadSample();
+            assertEquals("2011-03-14T00:00", timestamp("select creationdate from accountejb where profile_userid = 'SRA-100101'"));
+            assertEquals("2016-05-03T00:00", timestamp("select h.purchasedate from holdingejb h join accountejb a on a.accountid = h.account_accountid "
+                    + "where a.profile_userid = 'SRA-100101' and h.quote_symbol = 'AAPL'"));
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
+            assertEquals("2011-03-14T00:00", timestamp("select creationdate from accountejb where profile_userid = 'SRA-100101'"));
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
+    private String timestamp(String sql) throws SQLException {
+        ResultSet rs = query(sql);
+        assertTrue(rs.next());
+        String value = rs.getTimestamp(1).toLocalDateTime().toString();
+        rs.close();
+        return value;
     }
 
     @Test
