@@ -320,6 +320,8 @@ class SummitRidgeReconcilerTest {
         assertMoney("3471.00", report.getLine(Measure.MARKET_VALUE).getSourceConverted());
         assertMoney("2314.00", report.getLine(Measure.MARKET_VALUE).getLoaded());
         assertBreak(report, Measure.MARKET_VALUE, "SRA-1", "AAPL", "1 loaded lot(s) match no source lot with a market_price");
+        assertBreak(report, Measure.MARKET_VALUE, "SRA-1", "AAPL",
+                "loaded $2314.00, source $3471.00 (partial: 1 loaded lot(s) without a market_price left out)");
     }
 
     @Test
@@ -375,6 +377,9 @@ class SummitRidgeReconcilerTest {
     @Test
     void databasePathCannotCarryDerbyAttributes() {
         assertThrows(IllegalArgumentException.class, () -> TestDatabase.open(Paths.get("target/db;restoreFrom=/tmp/other")));
+        IllegalArgumentException forged = assertThrows(IllegalArgumentException.class,
+                () -> SummitRidgeReconciliationRun.main(new String[] {"target/db\nRECONCILED: 0 breaks"}));
+        assertFalse(forged.getMessage().contains("\n"), forged.getMessage());
     }
 
     @Test

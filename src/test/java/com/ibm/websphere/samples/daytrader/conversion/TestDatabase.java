@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Embedded Derby database created from the application's own schema (dbscripts/derby/Table.ddl). */
 final class TestDatabase {
@@ -52,11 +53,18 @@ final class TestDatabase {
         return DriverManager.getConnection(url(directory));
     }
 
-    /** Derby reads ';' in a URL as the start of attributes (e.g. restoreFrom), so a path must not contain one. */
+    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
+
+    /** Control characters in a path are shown as '?' so a path cannot rewrite console output. */
+    static String printable(String path) {
+        return CONTROL.matcher(path).replaceAll("?");
+    }
+
+    /** Derby reads ';' in a URL as the start of attributes (e.g. restoreFrom), so a path must not contain one; nor control characters, which would print as console output. */
     static String url(Path directory) {
         String path = directory.toAbsolutePath().toString();
-        if (path.indexOf(';') >= 0) {
-            throw new IllegalArgumentException("Database path must not contain ';': " + path);
+        if (path.indexOf(';') >= 0 || CONTROL.matcher(path).find()) {
+            throw new IllegalArgumentException("Database path must not contain ';' or control characters: " + printable(path));
         }
         return "jdbc:derby:" + path;
     }

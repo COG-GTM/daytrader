@@ -37,6 +37,9 @@ import java.sql.SQLException;
 public final class SummitRidgeReconciliationRun {
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0) {
+            TestDatabase.url(Paths.get(args[0]));
+        }
         Path directory = Paths.get(args.length > 0 ? args[0] : "target/summit-ridge-testdb");
         SummitRidgeExport export = SummitRidgeExport.readSample();
         ConversionResult result = new SummitRidgeFieldMap().map(export);

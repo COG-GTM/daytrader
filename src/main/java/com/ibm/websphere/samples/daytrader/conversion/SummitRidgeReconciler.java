@@ -234,7 +234,8 @@ public final class SummitRidgeReconciler {
         }
         if (expected.marketValue != null && actual.marketValue != null && !same(expected.marketValue, actual.marketValue)) {
             breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "loaded " + Measure.MARKET_VALUE.format(actual.marketValue) + ", source "
-                    + Measure.MARKET_VALUE.format(expected.marketValue)));
+                    + Measure.MARKET_VALUE.format(expected.marketValue)
+                    + (actual.unvaluedLots > 0 ? " (partial: " + actual.unvaluedLots + " loaded lot(s) without a market_price left out)" : "")));
         }
     }
 
@@ -347,6 +348,7 @@ public final class SummitRidgeReconciler {
             }
         }
         loaded.marketValue = total;
+        loaded.unvaluedLots = unvalued;
         return unvalued;
     }
 
@@ -418,6 +420,7 @@ public final class SummitRidgeReconciler {
         BigDecimal marketValue;
         final List<String> lots = new ArrayList<String>();
         final List<BigDecimal> lotQuantities = new ArrayList<BigDecimal>();
+        int unvaluedLots;
 
         Position(String accountNumber, String symbol) {
             this.accountNumber = accountNumber;
