@@ -29,7 +29,8 @@ import java.sql.SQLException;
  *   -Dexec.mainClass=com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciliationRun</pre>
  *
  * Reconciles the database {@link SummitRidgeTestDatabaseRun} left at target/summit-ridge-testdb (or the
- * path given as the first argument); if there is none yet, creates it and loads the sample export first.
+ * path given as the first argument); if there is none yet, loads the sample export into an in-memory database
+ * instead, leaving the path free for {@link SummitRidgeTestDatabaseRun}.
  * Exits with status 1 when the reconciliation does not balance.
  */
 public final class SummitRidgeReconciliationRun {
@@ -40,7 +41,7 @@ public final class SummitRidgeReconciliationRun {
         ConversionResult result = new SummitRidgeFieldMap().map(export);
         ReconciliationReport report;
         boolean loadedNow = !Files.exists(directory);
-        Connection conn = loadedNow ? TestDatabase.onDisk(directory) : TestDatabase.open(directory);
+        Connection conn = loadedNow ? TestDatabase.inMemory("summit-ridge-reconciliation") : TestDatabase.open(directory);
         try {
             if (loadedNow) {
                 new SummitRidgeLoader().load(conn, result);
@@ -50,7 +51,8 @@ public final class SummitRidgeReconciliationRun {
             conn.close();
             shutdown();
         }
-        System.out.println("Summit Ridge -> AdviceWorks reconciliation: " + directory.toAbsolutePath() + (loadedNow ? " (loaded now)" : ""));
+        System.out.println("Summit Ridge -> AdviceWorks reconciliation: "
+                + (loadedNow ? "in-memory database loaded now (no " + directory + ")" : directory.toAbsolutePath().toString()));
         System.out.print(report);
         if (!report.isReconciled()) {
             System.exit(1);

@@ -20,13 +20,15 @@ Held-out exceptions (missing cost basis, missing symbol, invalid quantity, orpha
 separately with the amounts they hold out; they are not breaks. They go to operations, and no cost basis
 is ever guessed.
 
-Cash is held out per account the way the field map sets balances: when one of an account's cash lines is
-rejected, or its cash total does not fit DECIMAL(14,2), the balance is left unset and all of that account's
-cash lines are held out under that exception. Holdings and cash of an account that was itself rejected are
-held out as ACCOUNT_NOT_CONVERTED.
+Whole accounts are held out the way the loader holds them out: an account with any `accounts.csv` or
+`cash.csv` exception (missing or rejected cash, a cash total over DECIMAL(14,2), an invalid field, ...) is
+counted as held out under that exception together with all of its holdings and cash. Holdings and cash of an
+account that was itself rejected are held out as ACCOUNT_NOT_CONVERTED. Loaded positions are priced from
+converted lots, not held-out ones.
 
 Record-level checks run as well, so offsetting errors that net to zero are still breaks: per account
-(present once, balance, open balance) and per position (quantity, cost basis, market value), plus any
+(present once, balance, open balance) and per position (quantity, cost basis, each lot's quantity and
+purchase price, market value), plus any
 loaded row with no converted source row. `isReconciled()` is true only with zero differences and zero breaks.
 
 ## Running it
@@ -36,7 +38,8 @@ mvn test-compile exec:java -Dexec.classpathScope=test \
   -Dexec.mainClass=com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciliationRun
 ```
 
-Reconciles `target/summit-ridge-testdb` (loading the sample first if it does not exist) and exits with
+Reconciles `target/summit-ridge-testdb` (if it does not exist, loads the sample into an in-memory database
+instead, so the loader command can still create it) and exits with
 status 1 if it does not balance. Result on the sample export:
 
 | Measure | Source | Held out | Source converted | Loaded | Difference |
