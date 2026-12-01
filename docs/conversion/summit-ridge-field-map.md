@@ -61,7 +61,7 @@ Tests: `SummitRidgeFieldMapTest` (`mvn test`)
 | `ORPHAN_RECORD` | Holding or cash line for an account not in `accounts.csv` |
 | `ACCOUNT_NOT_CONVERTED` | Holding or cash line whose account is in `accounts.csv` but was rejected |
 | `MISSING_CASH` | Account has no cash line; balance left unset (a rejected cash line also leaves it unset) |
-| `INVALID_FIELD` | Required field blank or unparseable (including impossible dates and malformed emails), text longer than its 250-character column, a non-numeric market price or value, unit cost of zero or less, cash with fractional cents, or money beyond DECIMAL(14,2) |
+| `INVALID_FIELD` | Required field blank or unparseable (including impossible dates and malformed emails), an open or acquired date in the future, text longer than its 250-character column, a non-numeric market price or value, unit cost of zero or less, cash with fractional cents, or money beyond DECIMAL(14,2) |
 | `DUPLICATE_ACCOUNT` | Account number repeated in `accounts.csv` |
 
 ## Sample export result
