@@ -40,7 +40,7 @@ public final class ExceptionReport {
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
     /** Text that GFM autolinks even when escaped; shown as a code span so it is never clickable. */
-    private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|[\\w.+-]+@[\\w-]+\\.[\\w.-]+");
+    private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|(?<![\\w.+-])[\\w.+-]++@[\\w-]++\\.[\\w.-]+");
 
     static {
         define(Code.MISSING_COST_BASIS, "Missing purchase price",

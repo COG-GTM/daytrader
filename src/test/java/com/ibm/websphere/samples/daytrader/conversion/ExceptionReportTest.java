@@ -18,12 +18,14 @@ package com.ibm.websphere.samples.daytrader.conversion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -142,6 +144,18 @@ class ExceptionReportTest {
         ConversionException e = new ConversionException(Code.ORPHAN_RECORD, "SRA-&#49;00101", "holdings.csv:9", "", "R&amp;D");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
         assertTrue(md.contains("| SRA-\\&#49;00101 |") && md.contains("R\\&amp;D"), md);
+    }
+
+    @Test
+    void longWordsRenderInLinearTime() {
+        StringBuilder word = new StringBuilder();
+        for (int i = 0; i < 200000; i++) {
+            word.append('a');
+        }
+        ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "SRA-4", "holdings.csv:5", "", word.toString());
+        String md = assertTimeoutPreemptively(Duration.ofSeconds(2),
+                () -> new ExceptionReport(Collections.singletonList(e)).toMarkdown());
+        assertTrue(md.contains(word));
     }
 
     @Test
