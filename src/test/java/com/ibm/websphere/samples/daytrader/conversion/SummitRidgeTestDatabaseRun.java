@@ -28,7 +28,8 @@ import java.sql.SQLException;
  * <pre>mvn test-compile exec:java -Dexec.classpathScope=test \
  *   -Dexec.mainClass=com.ibm.websphere.samples.daytrader.conversion.SummitRidgeTestDatabaseRun</pre>
  *
- * The database is left at target/summit-ridge-testdb (or the path given as the first argument).
+ * The database is left at target/summit-ridge-testdb (or the path given as the first argument; a path containing
+ * {@code ;}, control characters, line separators or bidi overrides is rejected, see {@link TestDatabase#checkPath}).
  */
 public final class SummitRidgeTestDatabaseRun {
 

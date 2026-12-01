@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Embedded Derby database created from the application's own schema (dbscripts/derby/Table.ddl). */
 final class TestDatabase {
@@ -42,12 +43,35 @@ final class TestDatabase {
     }
 
     static Connection onDisk(Path directory) throws SQLException, IOException {
-        if (directory.toString().indexOf(';') >= 0) {
-            throw new IllegalArgumentException("Test database path must not contain ';' (Derby reads it as a URL attribute): " + directory);
-        }
-        Connection conn = DriverManager.getConnection("jdbc:derby:" + directory.toAbsolutePath() + ";create=true");
+        Connection conn = DriverManager.getConnection(url(directory) + ";create=true");
         createSchema(conn);
         return conn;
+    }
+
+    /** Connects to an existing on-disk database without touching its schema or data. */
+    static Connection open(Path directory) throws SQLException {
+        return DriverManager.getConnection(url(directory));
+    }
+
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]");
+
+    /** Control characters in a path are shown as '?' so a path cannot rewrite console output. */
+    static String printable(String path) {
+        return CONTROL.matcher(path).replaceAll("?");
+    }
+
+    /** Derby reads ';' in a URL as the start of attributes (e.g. restoreFrom), so a path must not contain one; nor control characters, which would print as console output. */
+    static String url(Path directory) {
+        String path = directory.toAbsolutePath().toString();
+        checkPath(path);
+        return "jdbc:derby:" + path;
+    }
+
+    /** Checked on the raw string too, before Paths.get, whose own error would echo the path unescaped. */
+    static void checkPath(String path) {
+        if (path.indexOf(';') >= 0 || CONTROL.matcher(path).find()) {
+            throw new IllegalArgumentException("Database path must not contain ';' or control characters: " + printable(path));
+        }
     }
 
     static void drop(String name) {
