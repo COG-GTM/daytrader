@@ -117,6 +117,7 @@ class ExceptionReportTest {
         assertTrue(ExceptionReport.operationsMustSupply(Code.ACCOUNT_NOT_CONVERTED).contains("not validated"));
         assertTrue(md.contains("First resolve its account's accounts.csv exception"), md);
         assertTrue(md.contains("will not be truncated"), md);
+        assertTrue(ExceptionReport.operationsMustSupply(Code.DUPLICATE_ACCOUNT).contains("corrected export that keeps only that record"));
         String invalidField = ExceptionReport.operationsMustSupply(Code.INVALID_FIELD);
         assertTrue(invalidField.contains("name or address") && invalidField.contains("valid email")
                 && invalidField.contains("positive per-share unit cost from the custodian")

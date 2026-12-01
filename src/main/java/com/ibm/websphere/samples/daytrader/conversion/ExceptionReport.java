@@ -62,7 +62,7 @@ public final class ExceptionReport {
         define(Code.INVALID_FIELD, "Invalid field",
                 "The source-confirmed value for the field named in the issue (e.g. the client's name or address, a text value of at most 250 characters, a valid email, a positive per-share unit cost from the custodian, a numeric price or value with at most 32 digits before and 32 after the decimal point, a real date, an account open date or lot acquired date that is not in the future, a whole-cent amount); for an amount that exceeds DECIMAL(14,2) (a unit cost, a cash line, or an account's summed cash balance), confirmation of the true amount and a decision on how to hold it outside a single AdviceWorks value, since it will not be truncated. A rejected cash line leaves its account's whole cash balance unset, including its valid lines, until it is corrected.");
         define(Code.DUPLICATE_ACCOUNT, "Duplicate account",
-                "Which accounts.csv record is authoritative for this account number.");
+                "Which accounts.csv record is authoritative for this account number, and a corrected export that keeps only that record (the converter keeps the first valid one).");
     }
 
     private static void define(Code code, String category, String operationsMustSupply) {
