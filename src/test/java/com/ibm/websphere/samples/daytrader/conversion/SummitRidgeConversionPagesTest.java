@@ -214,6 +214,19 @@ class SummitRidgeConversionPagesTest {
         assertFalse(after.contains("diff bad"), after);
     }
 
+    @Test
+    void numbersOverTheDigitLimitAreNotTotalled() throws Exception {
+        export = SummitRidgeExport.read(new StringReader(ACCOUNTS + "SRA-1,Ann Lee,INDIVIDUAL,SR07,03/14/2011,a@example.com,\"1 A St, Boulder, CO 80302\",ACTIVE\n"),
+                new StringReader(HOLDINGS + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,1e999999999,1e999999999\n"),
+                new StringReader(CASH + "SRA-1,CORE,100.00,11/27/2026\n"));
+        result = new SummitRidgeFieldMap().map(export);
+
+        String before = ClientPortfolioPage.renderSummitRidge(export, result, "SRA-1");
+        assertTrue(before.contains("Held out"), before);
+        assertNull(Html.decimal("1e999999999"));
+        assertEquals(new BigDecimal("4626.648425"), Html.decimal("4626.648425"));
+    }
+
     private static final String ACCOUNTS = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n";
     private static final String HOLDINGS = "account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n";
     private static final String CASH = "account_number,cash_type,amount,as_of_date\n";

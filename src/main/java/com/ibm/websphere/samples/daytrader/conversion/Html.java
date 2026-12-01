@@ -97,12 +97,16 @@ final class Html {
         return format.format(nonNegative);
     }
 
+    private static final int DECIMAL_DIGITS_MAX = 32;
+
     static BigDecimal decimal(String value) {
         if (value == null || value.isEmpty()) {
             return null;
         }
         try {
-            return new BigDecimal(value);
+            BigDecimal parsed = new BigDecimal(value);
+            // Same digit limit as the field map and reconciler: larger numbers are exceptions, never totalled.
+            return parsed.scale() > DECIMAL_DIGITS_MAX || parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX ? null : parsed;
         } catch (NumberFormatException e) {
             return null;
         }
