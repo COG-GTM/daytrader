@@ -71,10 +71,15 @@ public final class SummitRidgeFieldMap {
             accounts.put(mapped.getSourceAccountNumber(), mapped);
         }
 
-        mapCash(export.getCash(), accounts, exceptions);
+        Set<String> sourceAccounts = new HashSet<String>();
+        for (Row row : export.getAccounts()) {
+            sourceAccounts.add(row.get("account_number"));
+        }
+
+        mapCash(export.getCash(), accounts, sourceAccounts, exceptions);
 
         for (Row row : export.getHoldings()) {
-            mapHolding(row, accounts, exceptions);
+            mapHolding(row, accounts, sourceAccounts, exceptions);
         }
 
         return new ConversionResult(new ArrayList<MappedAccount>(accounts.values()), exceptions);
@@ -108,14 +113,14 @@ public final class SummitRidgeFieldMap {
         return new MappedAccount(accountNumber, account, profile);
     }
 
-    private void mapCash(List<Row> cashRows, Map<String, MappedAccount> accounts, List<ConversionException> exceptions) {
+    private void mapCash(List<Row> cashRows, Map<String, MappedAccount> accounts, Set<String> sourceAccounts, List<ConversionException> exceptions) {
         Map<String, BigDecimal> totals = new LinkedHashMap<String, BigDecimal>();
         Set<String> rejectedCash = new HashSet<String>();
         for (Row row : cashRows) {
             String accountNumber = row.get("account_number");
             String cashType = row.get("cash_type");
             if (!accounts.containsKey(accountNumber)) {
-                exceptions.add(exception(Code.ORPHAN_RECORD, row, cashType, "cash line for an account that is not in accounts.csv"));
+                exceptions.add(unmappedAccount(row, cashType, sourceAccounts, "cash line"));
                 continue;
             }
             BigDecimal amount = parseMoney(row, "amount", exceptions, cashType);
@@ -147,13 +152,13 @@ public final class SummitRidgeFieldMap {
         }
     }
 
-    private void mapHolding(Row row, Map<String, MappedAccount> accounts, List<ConversionException> exceptions) {
+    private void mapHolding(Row row, Map<String, MappedAccount> accounts, Set<String> sourceAccounts, List<ConversionException> exceptions) {
         String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
         String cusip = row.get("cusip");
         String identifier = symbol.isEmpty() ? cusip : symbol;
         MappedAccount account = accounts.get(row.get("account_number"));
         if (account == null) {
-            exceptions.add(exception(Code.ORPHAN_RECORD, row, identifier, "holding for an account that is not in accounts.csv"));
+            exceptions.add(unmappedAccount(row, identifier, sourceAccounts, "holding"));
             return;
         }
         if (symbol.isEmpty()) {
@@ -210,6 +215,13 @@ public final class SummitRidgeFieldMap {
     }
 
     private static final String ACCOUNTS = SummitRidgeExport.ACCOUNTS_FILE + ":";
+
+    private static ConversionException unmappedAccount(Row row, String identifier, Set<String> sourceAccounts, String record) {
+        if (sourceAccounts.contains(row.get("account_number"))) {
+            return exception(Code.ACCOUNT_NOT_CONVERTED, row, identifier, record + " for an account that was rejected; see its accounts.csv exception");
+        }
+        return exception(Code.ORPHAN_RECORD, row, identifier, record + " for an account that is not in accounts.csv");
+    }
 
     private static Date parseDate(Row row, String column, List<ConversionException> exceptions, String identifier) {
         String value = row.get(column);

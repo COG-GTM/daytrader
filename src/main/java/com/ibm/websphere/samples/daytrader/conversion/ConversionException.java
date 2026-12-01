@@ -32,6 +32,8 @@ public final class ConversionException {
         INVALID_QUANTITY,
         /** Holding or cash line references an account_number that is not in accounts.csv. */
         ORPHAN_RECORD,
+        /** Holding or cash line whose account is in accounts.csv but was itself rejected. */
+        ACCOUNT_NOT_CONVERTED,
         /** Account has no cash line; its balance is left unset instead of assumed to be zero. */
         MISSING_CASH,
         /** A required field is blank or cannot be parsed. */

@@ -277,6 +277,14 @@ class SummitRidgeFieldMapTest {
         assertNull(cash.getAccount("SRA-1").getAccount().getBalance());
     }
 
+    @Test
+    void recordsOfARejectedAccountAreNotOrphans() throws IOException {
+        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,2020-01-02,,,ACTIVE\n",
+                HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1.00,01/02/2020,,\n", CASH_HEADER + "SRA-1,CORE,1.00,11/27/2026\n");
+        assertTrue(r.getExceptions(Code.ORPHAN_RECORD).isEmpty());
+        assertEquals(Arrays.asList("SRA-1 CORE cash.csv:2", "SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.ACCOUNT_NOT_CONVERTED)));
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }
