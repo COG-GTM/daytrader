@@ -375,10 +375,12 @@ class SummitRidgeFieldMapTest {
     @Test
     void extremeExponentsAreExceptions() throws IOException {
         ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1E999999999,01/02/2020,,\n"
+                + "SRA-1,X,JKL,JKL,5,1e2147483647,01/02/2020,,\n"
                 + "SRA-1,X,DEF,DEF,1E-999999999,1.00,01/02/2020,,\n",
                 CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n" + "SRA-1,MMF_SWEEP,0E-999999999,11/27/2026\n");
-        assertEquals(Arrays.asList("SRA-1 MMF_SWEEP cash.csv:3", "SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.INVALID_FIELD)));
-        assertEquals(Arrays.asList("SRA-1 DEF holdings.csv:3"), keys(r.getExceptions(Code.INVALID_QUANTITY)));
+        assertEquals(Arrays.asList("SRA-1 MMF_SWEEP cash.csv:3", "SRA-1 ABC holdings.csv:2", "SRA-1 JKL holdings.csv:3"),
+                keys(r.getExceptions(Code.INVALID_FIELD)));
+        assertEquals(Arrays.asList("SRA-1 DEF holdings.csv:4"), keys(r.getExceptions(Code.INVALID_QUANTITY)));
         assertNull(r.getAccount("SRA-1").getAccount().getBalance());
     }
 
