@@ -102,6 +102,7 @@ class ExceptionReportTest {
         assertFalse(ExceptionReport.operationsMustSupply(Code.COST_BASIS_PRECISION).contains("total cost"),
                 "the field map reads only per-share unit_cost");
         assertTrue(ExceptionReport.operationsMustSupply(Code.INVALID_QUANTITY).contains("cannot be stored exactly"));
+        assertTrue(ExceptionReport.operationsMustSupply(Code.INVALID_QUANTITY).contains("trailing zeros count"));
     }
 
     @Test
