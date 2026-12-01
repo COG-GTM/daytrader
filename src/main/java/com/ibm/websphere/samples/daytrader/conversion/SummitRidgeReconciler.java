@@ -21,6 +21,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -140,7 +141,7 @@ public final class SummitRidgeReconciler {
             }
             BigDecimal quantity = decimal(row.get("quantity"));
             BigDecimal unitCost = decimal(row.get("unit_cost"));
-            position.add(quantity, quantity == null || unitCost == null ? null : quantity.multiply(unitCost));
+            position.add(quantity, unitCost);
             position.marketValue = add(position.marketValue, marketValue);
             if (marketValue == null) {
                 breaks.add(new Break(Measure.MARKET_VALUE, accountNumber, symbol, "source market_value is blank (" + row.location() + ")"));
@@ -225,6 +226,9 @@ public final class SummitRidgeReconciler {
             breaks.add(new Break(Measure.POSITIONS, any.accountNumber, any.symbol, "cost basis (QUANTITY x PURCHASEPRICE) " + Measure.CASH.format(actual.costBasis)
                     + ", source " + Measure.CASH.format(expected.costBasis)));
         }
+        if (same(expected.quantity, actual.quantity) && same(expected.costBasis, actual.costBasis) && !expected.sortedLots().equals(actual.sortedLots())) {
+            breaks.add(new Break(Measure.POSITIONS, any.accountNumber, any.symbol, "lots (QUANTITY @ PURCHASEPRICE) " + actual.sortedLots() + ", source " + expected.sortedLots()));
+        }
         if (expected.marketValue != null && actual.marketValue != null && !same(expected.marketValue, actual.marketValue)) {
             breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "loaded " + Measure.MARKET_VALUE.format(actual.marketValue) + ", source "
                     + Measure.MARKET_VALUE.format(expected.marketValue)));
@@ -277,7 +281,7 @@ public final class SummitRidgeReconciler {
                 }
                 BigDecimal quantity = BigDecimal.valueOf(rs.getDouble(2));
                 BigDecimal purchasePrice = rs.getBigDecimal(3);
-                position.add(quantity, purchasePrice == null ? null : quantity.multiply(purchasePrice));
+                position.add(quantity, purchasePrice);
             }
         } finally {
             rs.close();
@@ -340,13 +344,27 @@ public final class SummitRidgeReconciler {
         BigDecimal quantity = BigDecimal.ZERO;
         BigDecimal costBasis = BigDecimal.ZERO;
         BigDecimal marketValue;
+        final List<String> lots = new ArrayList<String>();
 
         Position(String accountNumber, String symbol) {
             this.accountNumber = accountNumber;
             this.symbol = symbol;
         }
 
-        void add(BigDecimal rowQuantity, BigDecimal rowCostBasis) {
+        /** Lots compared as a multiset: equal and opposite lot errors still show up when the totals net out. */
+        List<String> sortedLots() {
+            List<String> sorted = new ArrayList<String>(lots);
+            Collections.sort(sorted);
+            return sorted;
+        }
+
+        private static String lot(BigDecimal value) {
+            return value == null ? "?" : value.stripTrailingZeros().toPlainString();
+        }
+
+        void add(BigDecimal rowQuantity, BigDecimal unitPrice) {
+            BigDecimal rowCostBasis = rowQuantity == null || unitPrice == null ? null : rowQuantity.multiply(unitPrice);
+            lots.add(lot(rowQuantity) + " @ " + lot(unitPrice));
             count++;
             quantity = rowQuantity == null || quantity == null ? null : quantity.add(rowQuantity);
             costBasis = rowCostBasis == null || costBasis == null ? null : costBasis.add(rowCostBasis);

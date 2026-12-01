@@ -271,6 +271,20 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void offsettingLotPriceErrorsStillBreak() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,100.00,05/03/2016,231.40,2314.00\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,10,200.00,05/03/2020,231.40,2314.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        assertTrue(loadAndReconcile(accounts, holdings, cash).isReconciled());
+        execute("update holdingejb set purchaseprice = 110.00 where purchaseprice = 100.00");
+        execute("update holdingejb set purchaseprice = 190.00 where purchaseprice = 200.00");
+        ReconciliationReport report = reconcile();
+        assertFalse(report.isReconciled());
+        assertBreak(report, Measure.POSITIONS, "SRA-1", "AAPL", "lots (QUANTITY @ PURCHASEPRICE) [10 @ 110, 10 @ 190], source [10 @ 100, 10 @ 200]");
+    }
+
+    @Test
     void reportPrintsOneRowPerMeasureAndPerException() throws Exception {
         String text = loadSampleAndReconcile().toString();
         assertTrue(text.startsWith("RECONCILED: 0 breaks, 7 exceptions held out"), text);
