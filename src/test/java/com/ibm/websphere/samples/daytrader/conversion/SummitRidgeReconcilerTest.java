@@ -177,17 +177,29 @@ class SummitRidgeReconcilerTest {
     void dedicatedDatabaseBreaksOnAccountsOutsideTheExportAndHoldingsWithoutAnAccount() throws Exception {
         loadSample();
         execute("insert into accountprofileejb (userid) values ('uid:0')");
-        execute("insert into accountejb (accountid, profile_userid, balance, openbalance, logincount, logoutcount) values (900, 'uid:0', 0, 0, 0, 0)");
+        execute("insert into accountejb (accountid, profile_userid, balance, openbalance, logincount, logoutcount) values (900, 'uid:0', 50.00, 50.00, 0, 0)");
         execute("insert into holdingejb (holdingid, account_accountid, quote_symbol, quantity, purchaseprice) values (900, 999, 'IBM', 1, 1.00)");
+        execute("insert into holdingejb (holdingid, account_accountid, quote_symbol, quantity, purchaseprice) values (901, 900, 'IBM', 1, 1.00)");
         execute("insert into accountprofileejb (userid) values ('SRA-100888')");
         assertTrue(reconcile().isReconciled(), "export-scoped reconciliation ignores rows outside the export");
         ReconciliationReport report = new SummitRidgeReconciler().reconcile(conn, export, result, true);
         assertFalse(report.isReconciled());
-        assertBreak(report, Measure.ACCOUNTS, "uid:0", "", "ACCOUNTEJB 900 is in the conversion database but not in the export (0 HOLDINGEJB rows, not valued)");
+        assertBreak(report, Measure.ACCOUNTS, "uid:0", "", "ACCOUNTEJB 900 is in the conversion database but not in the export (1 HOLDINGEJB rows, not valued)");
         assertBreak(report, Measure.POSITIONS, "ACCOUNTEJB 999", "IBM", "HOLDINGEJB 900 has no account (not valued)");
         assertMoney("1", report.getLine(Measure.ACCOUNTS).getDifference());
-        assertMoney("1", report.getLine(Measure.POSITIONS).getDifference());
+        assertMoney("2", report.getLine(Measure.POSITIONS).getDifference());
+        assertMoney("50.00", report.getLine(Measure.CASH).getDifference());
+        assertMoney("0.00", report.getLine(Measure.MARKET_VALUE).getDifference());
         assertBreak(report, Measure.ACCOUNTS, "SRA-100888", "", "ACCOUNTPROFILEEJB row has no account");
+    }
+
+    @Test
+    void profileOfAnExportAccountWithoutAnAccountRowIsABreak() throws Exception {
+        loadSample();
+        execute("insert into accountprofileejb (userid) values ('SRA-100999')");
+        ReconciliationReport report = reconcile();
+        assertFalse(report.isReconciled());
+        assertBreak(report, Measure.ACCOUNTS, "SRA-100999", "", "ACCOUNTPROFILEEJB row has no account");
     }
 
     @Test

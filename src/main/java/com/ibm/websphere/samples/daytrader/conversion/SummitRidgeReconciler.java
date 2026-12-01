@@ -214,6 +214,8 @@ public final class SummitRidgeReconciler {
 
         if (dedicatedDatabase) {
             addRowsOutsideExport(conn, accountNumbers, breaks, loaded);
+        } else {
+            addProfilesWithoutAccount(conn, accountNumbers, breaks);
         }
         Map<Measure, Line> lines = new EnumMap<Measure, Line>(Measure.class);
         lines.put(Measure.ACCOUNTS, new Line(Measure.ACCOUNTS, BigDecimal.valueOf(source.accounts), BigDecimal.valueOf(held.accounts), BigDecimal.valueOf(loaded.accounts)));
@@ -249,6 +251,22 @@ public final class SummitRidgeReconciler {
             breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "loaded " + Measure.MARKET_VALUE.format(actual.marketValue) + ", source "
                     + Measure.MARKET_VALUE.format(expected.marketValue)
                     + (actual.unvaluedLots > 0 ? " (partial: " + actual.unvaluedLots + " loaded lot(s) without a market_price left out)" : "")));
+        }
+    }
+
+    private static void addProfilesWithoutAccount(Connection conn, Set<String> accountNumbers, List<Break> breaks) throws SQLException {
+        Statement stmt = conn.createStatement();
+        try {
+            ResultSet rs = stmt.executeQuery("select p.userid from accountprofileejb p "
+                    + "where not exists (select 1 from accountejb a where a.profile_userid = p.userid) order by p.userid");
+            while (rs.next()) {
+                if (accountNumbers.contains(rs.getString(1))) {
+                    breaks.add(new Break(Measure.ACCOUNTS, rs.getString(1), "", "ACCOUNTPROFILEEJB row has no account"));
+                }
+            }
+            rs.close();
+        } finally {
+            stmt.close();
         }
     }
 
