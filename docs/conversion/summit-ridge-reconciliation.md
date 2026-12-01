@@ -24,7 +24,8 @@ Whole accounts are held out the way the loader holds them out: an account with a
 `cash.csv` exception (missing or rejected cash, a cash total over DECIMAL(14,2), an invalid field, ...) is
 counted as held out under that exception together with all of its holdings and cash. Holdings and cash of an
 account that was itself rejected are held out as ACCOUNT_NOT_CONVERTED. Loaded positions are priced from
-converted lots, not held-out ones.
+a converted lot; a held-out lot's price is used only for a position that no lot converted into (a loaded
+position that is itself a break).
 
 Record-level checks run as well, so offsetting errors that net to zero are still breaks: per account
 (present once, balance, open balance) and per position (quantity, cost basis, each lot's quantity and
