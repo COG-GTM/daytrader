@@ -123,7 +123,7 @@ public final class ClientPortfolioPage {
         body.append("<header class=\"aw\"><div class=\"brand\">AdviceWorks</div><div>Client Portfolio</div></header>\n<main>\n");
         body.append(demoBanner()).append(nav(accountNumber, "adviceworks"));
         LotPrices prices = new LotPrices(export, result, accountNumber);
-        PreparedStatement accountStmt = conn.prepareStatement("select accountid, creationdate, openbalance, balance from accountejb where profile_userid = ? order by accountid");
+        PreparedStatement accountStmt = conn.prepareStatement("select accountid, creationdate, openbalance, balance, profile_userid from accountejb where profile_userid = ? order by accountid");
         PreparedStatement holdingStmt = conn.prepareStatement(
                 "select holdingid, quote_symbol, quantity, purchaseprice, purchasedate from holdingejb where account_accountid = ? order by holdingid");
         BigDecimal cash = null;
@@ -136,6 +136,10 @@ public final class ClientPortfolioPage {
             accountStmt.setString(1, accountNumber);
             ResultSet accounts = accountStmt.executeQuery();
             while (accounts.next()) {
+                // Derby matches 'SRA-1 ' to 'SRA-1'; the reconciler only counts the exact ID, so the page does too.
+                if (!accountNumber.equals(accounts.getString(5))) {
+                    continue;
+                }
                 anyAccount = true;
                 int accountId = accounts.getInt(1);
                 BigDecimal balance = accounts.getBigDecimal(4);
@@ -291,12 +295,17 @@ public final class ClientPortfolioPage {
         if (accountNumber == null) {
             return null;
         }
-        PreparedStatement stmt = conn.prepareStatement("select fullname, address, email from accountprofileejb where userid = ?");
+        PreparedStatement stmt = conn.prepareStatement("select fullname, address, email, userid from accountprofileejb where userid = ?");
         try {
             stmt.setString(1, accountNumber);
             ResultSet rs = stmt.executeQuery();
             try {
-                return rs.next() ? new String[] { rs.getString(1), rs.getString(2), rs.getString(3) } : null;
+                while (rs.next()) {
+                    if (accountNumber.equals(rs.getString(4))) {
+                        return new String[] { rs.getString(1), rs.getString(2), rs.getString(3) };
+                    }
+                }
+                return null;
             } finally {
                 rs.close();
             }

@@ -153,6 +153,18 @@ class SummitRidgeConversionPagesTest {
     }
 
     @Test
+    void paddedIdsAreNotShownAsTheExportClient() throws Exception {
+        Statement stmt = conn.createStatement();
+        stmt.executeUpdate("insert into accountprofileejb (userid, fullname) values ('SRA-100215 ', 'Padded Person')");
+        stmt.executeUpdate("insert into accountejb (accountid, profile_userid, balance, logincount, logoutcount) values (9001, 'SRA-100215 ', 5.00, 0, 0)");
+        stmt.close();
+        String html = ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-100215");
+        assertTrue(html.contains("This client has no profile in AdviceWorks.</p>"), html);
+        assertFalse(html.contains("Padded Person"), html);
+        assertFalse(html.contains("9001"), html);
+    }
+
+    @Test
     void unknownAccountsRenderNothing() throws Exception {
         assertNull(ClientPortfolioPage.renderSummitRidge(export, result, "SRA-999999"));
         assertNull(ClientPortfolioPage.renderSummitRidge(export, result, null));
