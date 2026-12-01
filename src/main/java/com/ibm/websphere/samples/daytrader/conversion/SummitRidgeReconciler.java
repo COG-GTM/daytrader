@@ -294,8 +294,8 @@ public final class SummitRidgeReconciler {
         return entry != null ? entry : byAccount.get(row.get("account_number"));
     }
 
-        private static String positionKey(String accountNumber, String symbol) {
-        return accountNumber + "|" + symbol;
+    private static String positionKey(String accountNumber, String symbol) {
+        return accountNumber.length() + ":" + accountNumber + symbol;
     }
 
     /** Exact value of an exported number, or null when blank or not a number. */
