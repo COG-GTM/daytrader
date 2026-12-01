@@ -44,6 +44,9 @@ public final class ExceptionReport {
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
     /** Text that GFM autolinks even when escaped (URLs, and any word containing @); shown as a code span so it is never clickable. */
+    /** Renderers such as cmark-gfm stop matching code-span fences past 80 backticks. */
+    private static final int MAX_FENCE_RUN = 16;
+
     private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|(?<!\\S)\\S*@\\S*");
 
     static {
@@ -203,6 +206,10 @@ public final class ExceptionReport {
         for (char c : token.toCharArray()) {
             run = c == '`' ? run + 1 : 0;
             longestRun = Math.max(longestRun, run);
+        }
+        if (longestRun > MAX_FENCE_RUN) {
+            token = token.replace("`", "\u27E6U+0060\u27E7");
+            longestRun = 0;
         }
         StringBuilder fence = new StringBuilder();
         for (int i = 0; i <= longestRun; i++) {

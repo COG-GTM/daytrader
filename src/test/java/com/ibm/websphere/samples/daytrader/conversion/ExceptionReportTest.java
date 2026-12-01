@@ -216,6 +216,17 @@ class ExceptionReportTest {
     }
 
     @Test
+    void longBacktickRunsCannotBreakOutOfACodeSpan() {
+        StringBuilder ticks = new StringBuilder();
+        for (int i = 0; i < 80; i++) {
+            ticks.append('`');
+        }
+        String md = new ExceptionReport(Arrays.asList(new ConversionException(Code.MISSING_SYMBOL, "SRA-1",
+                "holdings.csv:2", "X", "see " + ticks + "@evil.example"))).toMarkdown();
+        assertTrue(md.contains("\u27E6U+0060\u27E7@evil.example") && !md.contains("`````````````````"), md);
+    }
+
+    @Test
     void lookalikeAccountNumbersRenderDistinctly() {
         List<ConversionException> rows = Arrays.asList(
                 new ConversionException(Code.ORPHAN_RECORD, "SRA 1", "cash.csv:2", "", "no account"),
