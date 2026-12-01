@@ -34,6 +34,9 @@ public final class ExceptionReport {
     private static final Map<Code, String> CATEGORY = new EnumMap<Code, String>(Code.class);
     private static final Map<Code, String> OPERATIONS_MUST_SUPPLY = new EnumMap<Code, String>(Code.class);
 
+    /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
+    private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|";
+
     static {
         define(Code.MISSING_COST_BASIS, "Missing purchase price",
                 "Per-share purchase price (unit cost) and acquired date from the prior custodian's cost-basis records.");
@@ -123,7 +126,7 @@ public final class ExceptionReport {
                     .append(" | ").append(cell(category(exception.getCode())))
                     .append(" | ").append(cell(exception.getAccountNumber()))
                     .append(" | ").append(cell(exception.getSymbol()))
-                    .append(" | `").append(cell(exception.getSourceLocation())).append('`')
+                    .append(" | ").append(code(exception.getSourceLocation()))
                     .append(" | ").append(cell(exception.getDetail()))
                     .append(" | ").append(cell(operationsMustSupply(exception.getCode())))
                     .append(" |\n");
@@ -135,7 +138,25 @@ public final class ExceptionReport {
         if (value == null || value.isEmpty()) {
             return "-";
         }
-        return value.replace("|", "\\|").replace("\r", " ").replace("\n", " ");
+        StringBuilder escaped = new StringBuilder();
+        for (char c : value.toCharArray()) {
+            if (c == '\r' || c == '\n') {
+                escaped.append(' ');
+            } else {
+                if (MARKDOWN_ACTIVE.indexOf(c) >= 0) {
+                    escaped.append('\\');
+                }
+                escaped.append(c);
+            }
+        }
+        return escaped.toString();
+    }
+
+    private static String code(String value) {
+        if (value == null || value.isEmpty()) {
+            return "-";
+        }
+        return "`" + value.replace('`', '\'').replace("|", "\\|").replace("\r", " ").replace("\n", " ") + "`";
     }
 
     /** Prints the operations report for the bundled sample export. */

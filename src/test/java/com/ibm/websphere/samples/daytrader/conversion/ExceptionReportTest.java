@@ -84,7 +84,7 @@ class ExceptionReportTest {
             String row = rowFor(e.getSourceLocation());
             assertTrue(row.contains("| " + e.getAccountNumber() + " |"), row);
             assertTrue(row.contains(ExceptionReport.category(e.getCode())), row);
-            assertTrue(row.endsWith("| " + ExceptionReport.operationsMustSupply(e.getCode()) + " |"), row);
+            assertTrue(row.endsWith("| " + ExceptionReport.operationsMustSupply(e.getCode()).replace("_", "\\_") + " |"), row);
         }
         assertTrue(markdown.contains("| Missing purchase price (`MISSING_COST_BASIS`) | 2 |"));
         assertTrue(markdown.contains("| Orphan account (`ORPHAN_RECORD`) | 1 |"));
@@ -92,10 +92,10 @@ class ExceptionReportTest {
 
     @Test
     void reportNeverProposesACostBasis() {
-        assertTrue(rowFor("holdings.csv:8").contains("unit_cost is blank"));
-        assertTrue(rowFor("holdings.csv:11").contains("unit_cost is blank"));
+        assertTrue(rowFor("holdings.csv:8").contains("unit\\_cost is blank"));
+        assertTrue(rowFor("holdings.csv:11").contains("unit\\_cost is blank"));
         assertFalse(rowFor("holdings.csv:8").contains("188.40"), "must not borrow VTI cost from another account");
-        assertTrue(rowFor("holdings.csv:10").contains("unit_cost 61.4837 has more than 2 decimals"));
+        assertTrue(rowFor("holdings.csv:10").contains("unit\\_cost 61.4837 has more than 2 decimals"));
         assertFalse(markdown.contains("61.48 "), "must not show a rounded cost");
         assertFalse(ExceptionReport.operationsMustSupply(Code.COST_BASIS_PRECISION).contains("total cost"),
                 "the field map reads only per-share unit_cost");
@@ -121,6 +121,15 @@ class ExceptionReportTest {
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
         assertTrue(md.contains("| SRA-1 | - | `holdings.csv:2` | bad \\| value here |"), md);
         assertTrue(md.contains("raised 1 exception."));
+    }
+
+    @Test
+    void sourceTextCannotRenderAsMarkdown() {
+        ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "_SRA-2_", "holdings.csv:3", "*X*",
+                "no ticker for CUSIP 1 ([verify here](http://evil.example) <b>now</b> ~~x~~ `y` \\)");
+        String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
+        assertTrue(md.contains("| \\_SRA-2\\_ | \\*X\\* | `holdings.csv:3` |"), md);
+        assertTrue(md.contains("(\\[verify here\\](http://evil.example) \\<b\\>now\\</b\\> \\~\\~x\\~\\~ \\`y\\` \\\\)"), md);
     }
 
     @Test
