@@ -247,12 +247,17 @@ public final class ReconciliationReport {
         text.append("|---|---|---|---:|---:|---:|---:|---|\n");
         for (HeldOut h : heldOut) {
             ConversionException e = h.getException();
-            text.append("| ").append(e.getAccountNumber()).append(" | ").append(e.getSymbol()).append(" | ").append(e.getCode()).append(" | ")
+            text.append("| ").append(cell(e.getAccountNumber())).append(" | ").append(cell(e.getSymbol())).append(" | ").append(e.getCode()).append(" | ")
                     .append(Measure.ACCOUNTS.format(h.getAmount(Measure.ACCOUNTS))).append(" | ")
                     .append(Measure.POSITIONS.format(h.getAmount(Measure.POSITIONS))).append(" | ")
                     .append(Measure.MARKET_VALUE.format(h.getAmount(Measure.MARKET_VALUE))).append(" | ")
-                    .append(Measure.CASH.format(h.getAmount(Measure.CASH))).append(" | ").append(e.getSourceLocation()).append(" |\n");
+                    .append(Measure.CASH.format(h.getAmount(Measure.CASH))).append(" | ").append(cell(e.getSourceLocation())).append(" |\n");
         }
         return text.toString();
+    }
+
+    /** Export values can hold pipes or line breaks; escape them so each exception stays one Markdown row. */
+    private static String cell(String value) {
+        return value == null ? "" : value.replace("|", "\\|").replaceAll("[\r\n]+", " ");
     }
 }

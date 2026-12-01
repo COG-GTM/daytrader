@@ -299,6 +299,15 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void reportEscapesPipesInExportValues() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AA|PL,APPLE INC,10,,05/03/2016,231.40,2314.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        String text = loadAndReconcile(accounts, holdings, cash).toString();
+        assertTrue(text.contains("| SRA-1 | AA\\|PL | MISSING_COST_BASIS |"), text);
+    }
+
+    @Test
     void reportPrintsOneRowPerMeasureAndPerException() throws Exception {
         String text = loadSampleAndReconcile().toString();
         assertTrue(text.startsWith("RECONCILED: 0 breaks, 7 exceptions held out"), text);
