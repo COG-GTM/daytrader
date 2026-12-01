@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -44,7 +45,7 @@ import com.ibm.websphere.samples.daytrader.entities.HoldingDataBean;
 public final class SummitRidgeFieldMap {
 
     /** Summit Ridge exports dates as MM/dd/yyyy in Eastern time. */
-    public static final DateTimeFormatter SOURCE_DATE = DateTimeFormatter.ofPattern("MM/dd/uuuu");
+    public static final DateTimeFormatter SOURCE_DATE = DateTimeFormatter.ofPattern("MM/dd/uuuu").withResolverStyle(ResolverStyle.STRICT);
     public static final ZoneId SOURCE_ZONE = ZoneId.of("America/New_York");
     /** Scale of the AdviceWorks money columns (DECIMAL(14,2)). */
     public static final int MONEY_SCALE = 2;

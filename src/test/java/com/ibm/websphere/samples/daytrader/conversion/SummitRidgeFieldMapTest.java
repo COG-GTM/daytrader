@@ -249,6 +249,13 @@ class SummitRidgeFieldMapTest {
         assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\n1,\"2\n")));
     }
 
+    @Test
+    void impossibleCalendarDateIsAnException() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1.00,02/29/2023,,\n", ONE_CASH);
+        assertEquals(Arrays.asList("SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.INVALID_FIELD)));
+        assertTrue(r.getAccount("SRA-1").getHoldings().isEmpty());
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }
