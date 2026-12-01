@@ -237,7 +237,7 @@ public final class ExceptionReport {
                 boolean collapsible = i == 0 || next == value.length()
                         || value.charAt(i - 1) == ' ' || value.charAt(next) == ' ';
                 out.append(collapsible ? '\u2423' : ' ');
-            } else if (isInvisible(cp) || MARKERS.indexOf(cp) >= 0) {
+            } else if (isInvisible(cp) || isRightToLeft(cp) || MARKERS.indexOf(cp) >= 0) {
                 out.append(String.format("\u27E6U+%04X\u27E7", cp));
             } else {
                 out.appendCodePoint(cp);
@@ -245,6 +245,14 @@ public final class ExceptionReport {
             i = next;
         }
         return out.toString();
+    }
+
+    /** Right-to-left characters reorder neighbouring digits, so "A\u05D012" and "A12\u05D0" would display alike. */
+    private static boolean isRightToLeft(int cp) {
+        byte direction = Character.getDirectionality(cp);
+        return direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+                || direction == Character.DIRECTIONALITY_ARABIC_NUMBER;
     }
 
     private static boolean isInvisible(int cp) {
