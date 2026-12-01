@@ -105,7 +105,7 @@ public final class ClientPortfolioPage {
     }
 
     /**
-     * The AdviceWorks view of {@code accountNumber}, read from ACCOUNTPROFILEEJB, ACCOUNTEJB and HOLDINGEJB,
+     * or null when the account is not in the Summit Ridge export (so other DayTrader accounts are never shown).
      * or null when the account is neither in the export nor in AdviceWorks.
      */
     public static String renderAdviceWorks(Connection conn, SummitRidgeExport export, ConversionResult result, ReconciliationReport report, String accountNumber)
