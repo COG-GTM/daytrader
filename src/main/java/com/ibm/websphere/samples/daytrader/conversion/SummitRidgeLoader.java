@@ -38,11 +38,17 @@ import com.ibm.websphere.samples.daytrader.entities.HoldingDataBean;
  * The load is one transaction: it is refused before anything is written if a converted account number
  * already exists, and rolled back on any error. ACCOUNTID and HOLDINGID come from KEYGENEJB the same way
  * {@code KeySequenceDirect} allocates them, so the application keeps generating unique keys afterwards.
+ *
+ * <p>The export carries no passwords or card numbers. Profiles are written with
+ * {@link AccountProfileDataBean#NO_LOGIN_PASSWORD}, which can never log in (credentials are issued at onboarding),
+ * and {@link #CREDIT_CARD_NOT_ON_FILE}, so they pass the entity's validation without inventing credentials.
  */
 public final class SummitRidgeLoader {
 
     static final String ACCOUNT_KEY = "account";
     static final String HOLDING_KEY = "holding";
+    /** Written to CREDITCARD for converted profiles; the export has no card numbers. */
+    public static final String CREDIT_CARD_NOT_ON_FILE = "not on file";
 
     private static final String INSERT_PROFILE = "insert into accountprofileejb (userid, passwd, fullname, address, email, creditcard) values (?, ?, ?, ?, ?, ?)";
     private static final String INSERT_ACCOUNT = "insert into accountejb (accountid, profile_userid, creationdate, openbalance, balance, lastlogin, logincount, logoutcount) "
@@ -128,12 +134,16 @@ public final class SummitRidgeLoader {
 
     private static void addProfile(PreparedStatement stmt, AccountProfileDataBean profile) throws SQLException {
         stmt.setString(1, profile.getUserID());
-        stmt.setString(2, profile.getPassword());
+        stmt.setString(2, orDefault(profile.getPassword(), AccountProfileDataBean.NO_LOGIN_PASSWORD));
         stmt.setString(3, profile.getFullName());
         stmt.setString(4, profile.getAddress());
         stmt.setString(5, profile.getEmail());
-        stmt.setString(6, profile.getCreditCard());
+        stmt.setString(6, orDefault(profile.getCreditCard(), CREDIT_CARD_NOT_ON_FILE));
         stmt.addBatch();
+    }
+
+    private static String orDefault(String value, String placeholder) {
+        return value == null || value.trim().isEmpty() ? placeholder : value;
     }
 
     private static void addAccount(PreparedStatement stmt, AccountDataBean account) throws SQLException {

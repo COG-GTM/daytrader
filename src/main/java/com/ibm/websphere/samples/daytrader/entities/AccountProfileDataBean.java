@@ -38,6 +38,12 @@ public class AccountProfileDataBean implements java.io.Serializable {
 
     private static final long serialVersionUID = 2794584136675420624L;
 
+    /**
+     * Stored for profiles that have no usable password yet (accounts converted from another system get their
+     * credentials at onboarding). {@link #passwordMatches} never accepts it, so the profile cannot log in.
+     */
+    public static final String NO_LOGIN_PASSWORD = "!no-login: credentials not issued";
+
     @Id
     @NotNull
     @Column(name = "USERID", nullable = false)
@@ -67,6 +73,11 @@ public class AccountProfileDataBean implements java.io.Serializable {
     private AccountDataBean account;
 
     public AccountProfileDataBean() {
+    }
+
+    /** True only if {@code supplied} equals a real stored password; never for {@link #NO_LOGIN_PASSWORD}. */
+    public static boolean passwordMatches(String stored, String supplied) {
+        return stored != null && !NO_LOGIN_PASSWORD.equals(stored) && stored.equals(supplied);
     }
 
     public AccountProfileDataBean(String userID, String password, String fullName, String address, String email, String creditCard) {

@@ -30,7 +30,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
 import java.util.Map;
+
+import javax.ejb.EJBException;
+import javax.validation.Validation;
+import javax.validation.Validator;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +43,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
+import com.ibm.websphere.samples.daytrader.entities.AccountDataBean;
+import com.ibm.websphere.samples.daytrader.entities.AccountProfileDataBean;
 
 class SummitRidgeLoaderTest {
 
@@ -91,8 +98,8 @@ class SummitRidgeLoaderTest {
         assertEquals("Margaret Ellison", rs.getString(1));
         assertEquals("14 Larkspur Ln, Boulder, CO 80302", rs.getString(2));
         assertEquals("m.ellison@example.com", rs.getString(3));
-        assertNull(rs.getString(4));
-        assertNull(rs.getString(5));
+        assertEquals(AccountProfileDataBean.NO_LOGIN_PASSWORD, rs.getString(4));
+        assertEquals(SummitRidgeLoader.CREDIT_CARD_NOT_ON_FILE, rs.getString(5));
         assertEquals(new BigDecimal("52450.33"), rs.getBigDecimal(6));
         assertEquals(new BigDecimal("52450.33"), rs.getBigDecimal(7));
         assertEquals("2011-03-14T00:00-04:00[America/New_York]", rs.getTimestamp(8).toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toString());
@@ -200,6 +207,40 @@ class SummitRidgeLoaderTest {
         assertEquals(Integer.valueOf(1), report.getExceptionsSkippedByCode().get(Code.MISSING_CASH));
         assertNull(decimal("select balance from accountejb where profile_userid = 'SRA-1'"));
         assertEquals(0, count("select count(*) from accountprofileejb where email is not null"));
+    }
+
+    @Test
+    void convertedProfilesPassEntityValidation() throws Exception {
+        loadSample();
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        ResultSet rs = query("select userid, passwd, fullname, address, email, creditcard from accountprofileejb");
+        int profiles = 0;
+        while (rs.next()) {
+            AccountProfileDataBean profile = new AccountProfileDataBean(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                    rs.getString(5), rs.getString(6));
+            assertEquals(Collections.emptySet(), validator.validate(profile), profile.getUserID());
+            profiles++;
+        }
+        rs.close();
+        assertEquals(6, profiles);
+    }
+
+    @Test
+    void convertedProfilesCannotLogIn() throws Exception {
+        loadSample();
+        assertEquals(6, count("select count(*) from accountprofileejb where passwd = '" + AccountProfileDataBean.NO_LOGIN_PASSWORD + "'"));
+
+        AccountProfileDataBean profile = new AccountProfileDataBean("SRA-100101", AccountProfileDataBean.NO_LOGIN_PASSWORD, "x", "x", null, "x");
+        AccountDataBean account = new AccountDataBean();
+        account.setProfile(profile);
+        assertThrows(EJBException.class, () -> account.login(AccountProfileDataBean.NO_LOGIN_PASSWORD));
+        assertThrows(EJBException.class, () -> account.login(""));
+        assertThrows(EJBException.class, () -> account.login(null));
+        assertEquals(0, account.getLoginCount());
+
+        assertFalse(AccountProfileDataBean.passwordMatches(AccountProfileDataBean.NO_LOGIN_PASSWORD, AccountProfileDataBean.NO_LOGIN_PASSWORD));
+        assertFalse(AccountProfileDataBean.passwordMatches(null, null));
+        assertTrue(AccountProfileDataBean.passwordMatches("issued-at-onboarding", "issued-at-onboarding"));
     }
 
     private LoadReport loadSample() throws Exception {

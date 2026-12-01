@@ -15,9 +15,13 @@ Tests: `SummitRidgeLoaderTest` (`mvn test`, embedded Derby built from `src/main/
   back on any error, so a load is all or nothing.
 - `ACCOUNTID` and `HOLDINGID` are reserved from `KEYGENEJB` (`account`, `holding`) and the key values are
   advanced, so the application keeps generating unique keys afterwards.
+- The export has no passwords or card numbers. Profiles get `PASSWD` = `AccountProfileDataBean.NO_LOGIN_PASSWORD`
+  (`!no-login: credentials not issued`), which login always rejects, even if typed exactly; credentials are
+  issued at onboarding. `CREDITCARD` = `not on file`. Both keep the profiles valid under the entity's
+  Bean Validation constraints (`@NotBlank`) without relaxing them.
 - After commit the counts are read back from the database: accounts, holdings, accounts with cash and
   total cash.
-- `QUOTEEJB` is not touched; source market prices and values stay on the mapped holdings for step 3
+- `HOLDINGEJB.QUOTE_SYMBOL` is written with the mapped ticker; no `QUOTEEJB` rows are created or changed; source market prices and values stay on the mapped holdings for step 3
   (reconciliation).
 
 ## Test-database run

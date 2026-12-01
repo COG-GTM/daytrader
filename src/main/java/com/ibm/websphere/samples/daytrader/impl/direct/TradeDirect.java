@@ -1427,7 +1427,7 @@ public class TradeDirect implements TradeServices, Serializable {
 
       String pw = rs.getString("passwd");
       stmt.close();
-      if ((pw == null) || (pw.equals(password) == false)) {
+      if (!AccountProfileDataBean.passwordMatches(pw, password)) {
         String error = "TradeDirect:Login failure for user: " + userID + "\n\tIncorrect password-->" + userID + ":" + password;
         Log.error(error);
         throw new Exception(error);
