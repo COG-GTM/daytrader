@@ -228,7 +228,7 @@ class SummitRidgeFieldMapTest {
     }
 
     @Test
-    void csvParserHandlesQuotesAndRejectsRaggedRows() {
+    void csvParserHandlesQuotesAndRejectsRaggedRows() throws IOException {
         assertEquals(Arrays.asList("a", "b, c", "say \"hi\"", ""), SummitRidgeExport.parseLine("a,\"b, c\",\"say \"\"hi\"\"\","));
         assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\n1,2,3\n")));
         assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("")));
@@ -283,6 +283,21 @@ class SummitRidgeFieldMapTest {
                 HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1.00,01/02/2020,,\n", CASH_HEADER + "SRA-1,CORE,1.00,11/27/2026\n");
         assertTrue(r.getExceptions(Code.ORPHAN_RECORD).isEmpty());
         assertEquals(Arrays.asList("SRA-1 CORE cash.csv:2", "SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.ACCOUNT_NOT_CONVERTED)));
+    }
+
+    @Test
+    void strayQuoteFailsInsteadOfJoiningRows() {
+        String stray = ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\"\n" + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\"\n";
+        assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("accounts.csv", new StringReader(stray)));
+        assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\n\"1\"x,2\n")));
+    }
+
+    @Test
+    void quotedCrlfIsKeptExactly() throws IOException {
+        List<SummitRidgeExport.Row> rows = SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\r\n\"1 Main St\r\nDenver\",2\r\n3,4\r\n"));
+        assertEquals("1 Main St\r\nDenver", rows.get(0).get("a"));
+        assertEquals(2, rows.get(0).getLine());
+        assertEquals(4, rows.get(1).getLine());
     }
 
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {

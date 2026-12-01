@@ -15,7 +15,6 @@
  */
 package com.ibm.websphere.samples.daytrader.conversion;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -81,82 +80,112 @@ public final class SummitRidgeExport {
     }
 
     static List<Row> readCsv(String file, Reader reader) throws IOException {
-        BufferedReader in = new BufferedReader(reader);
-        String headerLine = in.readLine();
-        if (headerLine == null) {
+        StringBuilder text = new StringBuilder();
+        char[] buffer = new char[8192];
+        int n;
+        while ((n = reader.read(buffer)) != -1) {
+            text.append(buffer, 0, n);
+        }
+        if (text.length() > 0 && text.charAt(0) == '\uFEFF') {
+            text.deleteCharAt(0);
+        }
+        List<Record> records = parseRecords(file, text);
+        if (records.isEmpty()) {
             throw new IOException(file + " is empty");
         }
-        if (headerLine.startsWith("\uFEFF")) {
-            headerLine = headerLine.substring(1);
-        }
-        List<String> header = parseLine(headerLine);
+        List<String> header = records.get(0).values;
         List<Row> rows = new ArrayList<Row>();
-        String line;
-        int lineNumber = 1;
-        while ((line = in.readLine()) != null) {
-            lineNumber++;
-            if (line.trim().isEmpty()) {
-                continue;
-            }
-            int recordLine = lineNumber;
-            StringBuilder record = new StringBuilder(line);
-            while (hasOpenQuote(record)) {
-                String next = in.readLine();
-                if (next == null) {
-                    throw new IOException(file + " line " + recordLine + ": unterminated quoted field");
-                }
-                lineNumber++;
-                record.append('\n').append(next);
-            }
-            List<String> values = parseLine(record.toString());
-            if (values.size() != header.size()) {
-                throw new IOException(file + " line " + recordLine + ": expected " + header.size() + " columns, found " + values.size());
+        for (Record record : records.subList(1, records.size())) {
+            if (record.values.size() != header.size()) {
+                throw new IOException(file + " line " + record.line + ": expected " + header.size() + " columns, found " + record.values.size());
             }
             Map<String, String> fields = new HashMap<String, String>();
             for (int i = 0; i < header.size(); i++) {
-                fields.put(header.get(i).trim(), values.get(i).trim());
+                fields.put(header.get(i).trim(), record.values.get(i).trim());
             }
-            rows.add(new Row(file, recordLine, fields));
+            rows.add(new Row(file, record.line, fields));
         }
         return rows;
     }
 
-    private static boolean hasOpenQuote(CharSequence record) {
-        int quotes = 0;
-        for (int i = 0; i < record.length(); i++) {
-            if (record.charAt(i) == '"') {
-                quotes++;
-            }
-        }
-        return quotes % 2 != 0;
+    static List<String> parseLine(String line) throws IOException {
+        List<Record> records = parseRecords("line", line);
+        return records.isEmpty() ? new ArrayList<String>() : records.get(0).values;
     }
 
-    static List<String> parseLine(String line) {
-        List<String> values = new ArrayList<String>();
-        StringBuilder current = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char ch = line.charAt(i);
-            if (quoted) {
-                if (ch == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                    current.append('"');
-                    i++;
+    /**
+     * RFC 4180 parsing: a quote may only open a field, and quoted fields keep embedded line breaks
+     * exactly. A stray quote fails the file instead of silently joining rows. Blank lines are skipped.
+     */
+    private static List<Record> parseRecords(String file, CharSequence text) throws IOException {
+        List<Record> records = new ArrayList<Record>();
+        int pos = 0;
+        int line = 1;
+        int length = text.length();
+        while (pos < length) {
+            int recordLine = line;
+            List<String> values = new ArrayList<String>();
+            StringBuilder current = new StringBuilder();
+            boolean quoted = false;
+            boolean closed = false;
+            boolean endOfRecord = false;
+            while (pos < length && !endOfRecord) {
+                char ch = text.charAt(pos++);
+                if (quoted) {
+                    if (ch == '"' && pos < length && text.charAt(pos) == '"') {
+                        current.append('"');
+                        pos++;
+                    } else if (ch == '"') {
+                        quoted = false;
+                        closed = true;
+                    } else {
+                        if (ch == '\n') {
+                            line++;
+                        }
+                        current.append(ch);
+                    }
+                } else if (ch == ',') {
+                    values.add(current.toString());
+                    current.setLength(0);
+                    closed = false;
+                } else if (ch == '\r' || ch == '\n') {
+                    if (ch == '\r' && pos < length && text.charAt(pos) == '\n') {
+                        pos++;
+                    }
+                    line++;
+                    endOfRecord = true;
+                } else if (closed && !Character.isWhitespace(ch)) {
+                    throw new IOException(file + " line " + recordLine + ": unexpected '" + ch + "' after a closing quote");
                 } else if (ch == '"') {
-                    quoted = false;
-                } else {
+                    if (closed || current.toString().trim().length() > 0) {
+                        throw new IOException(file + " line " + recordLine + ": unescaped quote inside a field");
+                    }
+                    current.setLength(0);
+                    quoted = true;
+                } else if (!closed) {
                     current.append(ch);
                 }
-            } else if (ch == '"') {
-                quoted = true;
-            } else if (ch == ',') {
-                values.add(current.toString());
-                current.setLength(0);
-            } else {
-                current.append(ch);
             }
+            if (quoted) {
+                throw new IOException(file + " line " + recordLine + ": unterminated quoted field");
+            }
+            values.add(current.toString());
+            if (values.size() == 1 && values.get(0).trim().isEmpty()) {
+                continue;
+            }
+            records.add(new Record(recordLine, values));
         }
-        values.add(current.toString());
-        return values;
+        return records;
+    }
+
+    private static final class Record {
+        private final int line;
+        private final List<String> values;
+
+        private Record(int line, List<String> values) {
+            this.line = line;
+            this.values = values;
+        }
     }
 
     /** One exported CSV row, with its file and line number for exception reporting. */
