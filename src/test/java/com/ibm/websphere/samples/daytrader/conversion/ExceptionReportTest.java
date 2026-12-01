@@ -265,8 +265,20 @@ class ExceptionReportTest {
                 "the report must keep its title and regeneration instructions");
         assertFalse(preamble.contains("field map raised") || preamble.contains("\n|"),
                 "only the title and regeneration instructions may precede the generated report");
-        assertTrue(preamble.split("\n```", -1).length % 2 == 1,
-                "every code fence before the generated report must be closed");
+        assertFalse(hasOpenFence(preamble), "every code fence before the generated report must be closed");
+        assertTrue(hasOpenFence("```bash\nmvn test\n```bash\n"), "a labeled fence does not close a block");
+    }
+
+    private static boolean hasOpenFence(String text) {
+        boolean open = false;
+        for (String line : text.split("\n", -1)) {
+            if (!open && line.startsWith("```")) {
+                open = true;
+            } else if (open && line.matches("```+[ \t]*")) {
+                open = false;
+            }
+        }
+        return open;
     }
 
     private static String rowFor(String sourceLocation) {
