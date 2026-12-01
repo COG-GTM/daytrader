@@ -243,15 +243,16 @@ public final class ReconciliationReport {
             }
         }
         text.append("\nExceptions held out (not breaks):\n\n");
-        text.append("| Account | Security | Code | Accounts | Positions | Market value | Cash | Source |\n");
-        text.append("|---|---|---|---:|---:|---:|---:|---|\n");
+        text.append("| Account | Security | Code | Accounts | Positions | Market value | Cash | Source | Reason |\n");
+        text.append("|---|---|---|---:|---:|---:|---:|---|---|\n");
         for (HeldOut h : heldOut) {
             ConversionException e = h.getException();
             text.append("| ").append(cell(e.getAccountNumber())).append(" | ").append(cell(e.getSymbol())).append(" | ").append(e.getCode()).append(" | ")
                     .append(Measure.ACCOUNTS.format(h.getAmount(Measure.ACCOUNTS))).append(" | ")
                     .append(Measure.POSITIONS.format(h.getAmount(Measure.POSITIONS))).append(" | ")
                     .append(Measure.MARKET_VALUE.format(h.getAmount(Measure.MARKET_VALUE))).append(" | ")
-                    .append(Measure.CASH.format(h.getAmount(Measure.CASH))).append(" | ").append(cell(e.getSourceLocation())).append(" |\n");
+                    .append(Measure.CASH.format(h.getAmount(Measure.CASH))).append(" | ").append(cell(e.getSourceLocation())).append(" | ")
+                    .append(cell(e.getDetail())).append(" |\n");
         }
         return text.toString();
     }
@@ -261,9 +262,13 @@ public final class ReconciliationReport {
         return value == null ? "" : markdown(value.replaceAll("[\r\n]+", " "));
     }
 
-    /** Escapes Markdown link, image and HTML syntax (and pipes) so exported or loaded text renders as text. */
+    /**
+     * Escapes Markdown link, image and HTML syntax (and pipes) so exported or loaded text renders as text, and defangs
+     * URLs ("[:]//", "www[.]") so autolinking viewers do not make them clickable.
+     */
     private static String markdown(String value) {
-        return printable(value.replaceAll("([\\\\\\[\\]()<>`!|])", "\\\\$1"));
+        String defanged = value.replace("://", "[:]//").replaceAll("(?i)\\bwww\\.", "www[.]");
+        return printable(defanged.replaceAll("([\\\\\\[\\]()<>`!|])", "\\\\$1"));
     }
 
     /** Loaded or exported values can hold terminal control characters; show them as '?' so they cannot rewrite the report. */

@@ -212,14 +212,14 @@ public final class SummitRidgeReconciler {
             comparePositions(expected, actual, any, breaks);
         }
 
+        if (dedicatedDatabase) {
+            addRowsOutsideExport(conn, accountNumbers, breaks, loaded);
+        }
         Map<Measure, Line> lines = new EnumMap<Measure, Line>(Measure.class);
         lines.put(Measure.ACCOUNTS, new Line(Measure.ACCOUNTS, BigDecimal.valueOf(source.accounts), BigDecimal.valueOf(held.accounts), BigDecimal.valueOf(loaded.accounts)));
         lines.put(Measure.POSITIONS, new Line(Measure.POSITIONS, BigDecimal.valueOf(source.positions), BigDecimal.valueOf(held.positions), BigDecimal.valueOf(loaded.positions)));
         lines.put(Measure.MARKET_VALUE, new Line(Measure.MARKET_VALUE, source.marketValue, held.marketValue, loaded.marketValue));
         lines.put(Measure.CASH, new Line(Measure.CASH, source.cash, held.cash, loaded.cash));
-        if (dedicatedDatabase) {
-            addRowsOutsideExport(conn, accountNumbers, breaks);
-        }
         return new ReconciliationReport(lines, breaks, heldOut);
     }
 
@@ -252,15 +252,24 @@ public final class SummitRidgeReconciler {
         }
     }
 
-    private static void addRowsOutsideExport(Connection conn, Set<String> accountNumbers, List<Break> breaks) throws SQLException {
+    /** Rows outside the export count in the loaded accounts, positions and cash; their holdings have no source price to value them. */
+    private static void addRowsOutsideExport(Connection conn, Set<String> accountNumbers, List<Break> breaks, Totals loaded) throws SQLException {
         Statement stmt = conn.createStatement();
         try {
-            ResultSet rs = stmt.executeQuery("select accountid, profile_userid from accountejb order by accountid");
+            ResultSet rs = stmt.executeQuery("select a.accountid, a.profile_userid, a.balance, "
+                    + "(select count(*) from holdingejb h where h.account_accountid = a.accountid) from accountejb a order by a.accountid");
             while (rs.next()) {
                 String userId = rs.getString(2);
                 if (userId == null || !accountNumbers.contains(userId)) {
-                    breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(userId), "",
-                            "ACCOUNTEJB " + rs.getInt(1) + " is in the conversion database but not in the export"));
+                    BigDecimal balance = rs.getBigDecimal(3);
+                    int holdings = rs.getInt(4);
+                    loaded.accounts++;
+                    loaded.positions += holdings;
+                    if (balance != null) {
+                        loaded.cash = loaded.cash.add(balance);
+                    }
+                    breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(userId), "", "ACCOUNTEJB " + rs.getInt(1)
+                            + " is in the conversion database but not in the export (" + holdings + " HOLDINGEJB rows, not valued)"));
                 }
             }
             rs.close();
@@ -274,8 +283,9 @@ public final class SummitRidgeReconciler {
             rs = stmt.executeQuery("select h.holdingid, h.account_accountid, h.quote_symbol from holdingejb h "
                     + "where not exists (select 1 from accountejb a where a.accountid = h.account_accountid) order by h.holdingid");
             while (rs.next()) {
+                loaded.positions++;
                 breaks.add(new Break(Measure.POSITIONS, "ACCOUNTEJB " + rs.getString(2), String.valueOf(rs.getString(3)),
-                        "HOLDINGEJB " + rs.getInt(1) + " has no account"));
+                        "HOLDINGEJB " + rs.getInt(1) + " has no account (not valued)"));
             }
             rs.close();
         } finally {

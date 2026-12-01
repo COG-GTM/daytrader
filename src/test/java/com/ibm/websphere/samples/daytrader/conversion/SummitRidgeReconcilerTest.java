@@ -183,8 +183,10 @@ class SummitRidgeReconcilerTest {
         assertTrue(reconcile().isReconciled(), "export-scoped reconciliation ignores rows outside the export");
         ReconciliationReport report = new SummitRidgeReconciler().reconcile(conn, export, result, true);
         assertFalse(report.isReconciled());
-        assertBreak(report, Measure.ACCOUNTS, "uid:0", "", "ACCOUNTEJB 900 is in the conversion database but not in the export");
-        assertBreak(report, Measure.POSITIONS, "ACCOUNTEJB 999", "IBM", "HOLDINGEJB 900 has no account");
+        assertBreak(report, Measure.ACCOUNTS, "uid:0", "", "ACCOUNTEJB 900 is in the conversion database but not in the export (0 HOLDINGEJB rows, not valued)");
+        assertBreak(report, Measure.POSITIONS, "ACCOUNTEJB 999", "IBM", "HOLDINGEJB 900 has no account (not valued)");
+        assertMoney("1", report.getLine(Measure.ACCOUNTS).getDifference());
+        assertMoney("1", report.getLine(Measure.POSITIONS).getDifference());
         assertBreak(report, Measure.ACCOUNTS, "SRA-100888", "", "ACCOUNTPROFILEEJB row has no account");
     }
 
@@ -350,15 +352,17 @@ class SummitRidgeReconcilerTest {
 
     @Test
     void markdownLinkSyntaxInDataIsEscaped() {
-        HeldOut link = new HeldOut(new ConversionException(Code.MISSING_SYMBOL, "[SRA-1](https://evil.example)", "![x](y)", "<b>holdings.csv</b>:2", "test"));
+        HeldOut link = new HeldOut(new ConversionException(Code.MISSING_SYMBOL, "[SRA-1](https://evil.example)", "![x](y)", "<b>holdings.csv</b>:2", "see www.evil.example"));
         ReconciliationReport report = new ReconciliationReport(new EnumMap<Measure, Line>(Measure.class),
                 Collections.singletonList(new Break(Measure.POSITIONS, "[SRA-1](https://evil.example)", "AAPL", "detail")),
                 Collections.singletonList(link));
         String text = report.toString();
         assertFalse(text.contains("[SRA-1](https"), text);
-        assertTrue(text.contains("\\[SRA-1\\]\\(https://evil.example\\)"), text);
+        assertTrue(text.contains("\\[SRA-1\\]\\(https\\[:\\]//evil.example\\)"), text);
+        assertFalse(text.contains("https://"), text);
         assertTrue(text.contains("\\!\\[x\\]\\(y\\)"), text);
         assertTrue(text.contains("\\<b\\>holdings.csv\\</b\\>:2"), text);
+        assertTrue(text.contains("| see www\\[.\\]evil.example |"), text);
     }
 
     @Test
