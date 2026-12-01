@@ -54,7 +54,7 @@ public final class ExceptionReport {
         define(Code.ORPHAN_RECORD, "Orphan account",
                 "The account record for this account number, the correct account number if it was mis-keyed, or confirmation the account is closed and the record should be dropped.");
         define(Code.ACCOUNT_NOT_CONVERTED, "Account not converted",
-                "Nothing for this record itself: resolve its account's accounts.csv exception first, then confirm this record should load under the corrected account.");
+                "First resolve its account's accounts.csv exception. This record was not validated while its account was rejected, so after the fix confirm it should load under the corrected account and supply whatever any exception it then raises asks for.");
         define(Code.MISSING_CASH, "Missing cash",
                 "The account's cash balance as of the export date (a zero balance only if confirmed).");
         define(Code.INVALID_FIELD, "Invalid field",
