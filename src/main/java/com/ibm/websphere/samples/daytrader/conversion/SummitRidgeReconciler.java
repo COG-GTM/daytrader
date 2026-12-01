@@ -160,7 +160,7 @@ public final class SummitRidgeReconciler {
             boolean expected = expectedAccounts.contains(accountNumber);
             LoadedAccount account = loadedAccounts.get(accountNumber);
             int rows = account == null ? 0 : account.rows;
-            loaded.accounts += account == null ? 0 : account.rowsWithProfile;
+            loaded.accounts += rows;
             if (expected && rows == 0) {
                 breaks.add(new Break(Measure.ACCOUNTS, accountNumber, "", "converted account is not in ACCOUNTEJB"));
             } else if (!expected && rows > 0) {
