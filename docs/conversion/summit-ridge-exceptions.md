@@ -3,8 +3,9 @@
 Generated from the sample export by `ExceptionReport` (step 4); `ExceptionReportTest` fails if this file drifts from the code. Regenerate with:
 
 ```
-mvn -q compile && { sed '/^The Summit Ridge -> AdviceWorks/,$d' docs/conversion/summit-ridge-exceptions.md &&
-  java -cp "target/classes:$(find ~/.m2 -name 'javaee-api-*.jar' | head -1)" \
+mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/classpath.txt \
+  && { sed '/^The Summit Ridge -> AdviceWorks/,$d' docs/conversion/summit-ridge-exceptions.md &&
+  java -cp "target/classes:$(cat target/classpath.txt)" \
     com.ibm.websphere.samples.daytrader.conversion.ExceptionReport; } > target/summit-ridge-exceptions.md \
   && mv target/summit-ridge-exceptions.md docs/conversion/summit-ridge-exceptions.md
 ```
