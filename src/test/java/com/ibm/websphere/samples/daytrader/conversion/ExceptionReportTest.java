@@ -115,7 +115,8 @@ class ExceptionReportTest {
         assertTrue(md.contains("will not be truncated"), md);
         String invalidField = ExceptionReport.operationsMustSupply(Code.INVALID_FIELD);
         assertTrue(invalidField.contains("name or address") && invalidField.contains("valid email")
-                && invalidField.contains("positive per-share unit cost from the custodian"), invalidField);
+                && invalidField.contains("positive per-share unit cost from the custodian")
+                && invalidField.contains("open date that is not in the future"), invalidField);
         assertFalse(md.contains("99999999999999.99"), "must not cap an oversized amount");
     }
 
