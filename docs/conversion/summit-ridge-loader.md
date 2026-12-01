@@ -21,6 +21,8 @@ Tests: `SummitRidgeLoaderTest` (`mvn test`, embedded Derby built from `src/main/
 - `ACCOUNTID` and `HOLDINGID` are reserved from `KEYGENEJB` (`account`, `holding`): the value is advanced by
   count + 1 first (row locked until commit) and IDs `old + 1 .. old + count` are used. JPA treats the stored
   value as the last ID used and TradeDirect as the next free one; the spare ID keeps both collision-free.
+- `CREATIONDATE` and `PURCHASEDATE` are written as Summit Ridge (America/New_York) wall-clock time. The columns
+  have no zone and the app reads them in its own default zone, so dates stay on the source day in any zone.
 - The export has no passwords or card numbers. Profiles get `PASSWD` = `AccountProfileDataBean.NO_LOGIN_PASSWORD`
   (`!no-login: credentials not issued`), which login always rejects, even if typed exactly; credentials are
   issued at onboarding. `CREDITCARD` = `not on file`. Both keep the profiles valid under the entity's

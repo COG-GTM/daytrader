@@ -102,7 +102,7 @@ class SummitRidgeLoaderTest {
         assertEquals(SummitRidgeLoader.CREDIT_CARD_NOT_ON_FILE, rs.getString(5));
         assertEquals(new BigDecimal("52450.33"), rs.getBigDecimal(6));
         assertEquals(new BigDecimal("52450.33"), rs.getBigDecimal(7));
-        assertEquals("2011-03-14T00:00-04:00[America/New_York]", rs.getTimestamp(8).toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toString());
+        assertEquals("2011-03-14T00:00", rs.getTimestamp(8).toLocalDateTime().toString());
         assertNull(rs.getTimestamp(9));
         assertEquals(0, rs.getInt(10));
         assertEquals(0, rs.getInt(11));
@@ -120,7 +120,7 @@ class SummitRidgeLoaderTest {
         assertTrue(rs.next());
         assertEquals(150.0, rs.getDouble(1));
         assertEquals(new BigDecimal("92.15"), rs.getBigDecimal(2));
-        assertEquals("2016-05-03T00:00-04:00[America/New_York]", rs.getTimestamp(3).toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toString());
+        assertEquals("2016-05-03T00:00", rs.getTimestamp(3).toLocalDateTime().toString());
         assertFalse(rs.next());
         rs.close();
 

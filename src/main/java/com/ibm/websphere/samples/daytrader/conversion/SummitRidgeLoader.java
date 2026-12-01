@@ -22,10 +22,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedAccount;
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedHolding;
@@ -187,10 +189,10 @@ public final class SummitRidgeLoader {
     private static void addAccount(PreparedStatement stmt, AccountDataBean account) throws SQLException {
         stmt.setInt(1, account.getAccountID());
         stmt.setString(2, account.getProfileID());
-        stmt.setTimestamp(3, timestamp(account.getCreationDate()));
+        setSourceTimestamp(stmt, 3, account.getCreationDate());
         stmt.setBigDecimal(4, account.getOpenBalance());
         stmt.setBigDecimal(5, account.getBalance());
-        stmt.setTimestamp(6, timestamp(account.getLastLogin()));
+        setSourceTimestamp(stmt, 6, account.getLastLogin());
         stmt.setInt(7, account.getLoginCount());
         stmt.setInt(8, account.getLogoutCount());
         stmt.addBatch();
@@ -202,12 +204,17 @@ public final class SummitRidgeLoader {
         stmt.setString(3, holding.getQuoteID());
         stmt.setDouble(4, holding.getQuantity());
         stmt.setBigDecimal(5, holding.getPurchasePrice());
-        stmt.setTimestamp(6, timestamp(holding.getPurchaseDate()));
+        setSourceTimestamp(stmt, 6, holding.getPurchaseDate());
         stmt.addBatch();
     }
 
-    private static Timestamp timestamp(Date date) {
-        return date == null ? null : new Timestamp(date.getTime());
+    /**
+     * DayTrader's TIMESTAMP columns have no zone and the app reads them in its own default zone, so source dates
+     * are written as their Summit Ridge (Eastern) wall-clock time: midnight on the source date in any app zone.
+     */
+    private static void setSourceTimestamp(PreparedStatement stmt, int index, Date date) throws SQLException {
+        Timestamp value = date == null ? null : new Timestamp(date.getTime());
+        stmt.setTimestamp(index, value, Calendar.getInstance(TimeZone.getTimeZone(SummitRidgeFieldMap.SOURCE_ZONE)));
     }
 
     private static List<String> existingUserIds(Connection conn, List<String> userIds) throws SQLException {
