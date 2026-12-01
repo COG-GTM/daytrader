@@ -169,6 +169,9 @@ class SummitRidgeConversionPagesTest {
         assertNull(ClientPortfolioPage.renderSummitRidge(export, result, "SRA-999999"));
         assertNull(ClientPortfolioPage.renderSummitRidge(export, result, null));
         assertNull(ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-999999"));
+        assertFalse(ClientPortfolioPage.isExportAccount(export, "SRA-999999"));
+        assertFalse(ClientPortfolioPage.isExportAccount(export, null));
+        assertTrue(ClientPortfolioPage.isExportAccount(export, "SRA-100215"));
     }
 
     @Test

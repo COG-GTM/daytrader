@@ -64,7 +64,9 @@ public class SummitRidgeConversionServlet extends HttpServlet {
         String account = req.getParameter("account");
         String html;
         try {
-            if ("/client/summit-ridge".equals(path)) {
+            if ("/client/adviceworks".equals(path) && !ClientPortfolioPage.isExportAccount(export, account)) {
+                html = null;
+            } else if ("/client/summit-ridge".equals(path)) {
                 html = ClientPortfolioPage.renderSummitRidge(export, result, account);
             } else if ("/scorecard".equals(path) || "/client/adviceworks".equals(path)) {
                 Connection conn = dataSource.getConnection();

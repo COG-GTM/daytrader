@@ -279,6 +279,11 @@ public final class ClientPortfolioPage {
                 + "<td class=\"num diff " + (difference.signum() == 0 ? "ok" : "bad") + "\">" + Html.difference(measure, difference) + "</td></tr>\n";
     }
 
+    /** True when {@code accountNumber} is in the Summit Ridge export, so callers can 404 other IDs before any database work. */
+    public static boolean isExportAccount(SummitRidgeExport export, String accountNumber) {
+        return sourceAccount(export, accountNumber) != null;
+    }
+
     private static Row sourceAccount(SummitRidgeExport export, String accountNumber) {
         if (accountNumber == null) {
             return null;
