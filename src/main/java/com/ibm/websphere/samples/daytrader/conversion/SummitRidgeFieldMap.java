@@ -23,6 +23,7 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,7 @@ public final class SummitRidgeFieldMap {
     public ConversionResult map(SummitRidgeExport export) {
         List<ConversionException> exceptions = new ArrayList<ConversionException>();
         Map<String, MappedAccount> accounts = new LinkedHashMap<String, MappedAccount>();
+        Map<String, Row> accountRows = new HashMap<String, Row>();
 
         for (Row row : export.getAccounts()) {
             MappedAccount mapped = mapAccount(row, exceptions);
@@ -72,6 +74,7 @@ public final class SummitRidgeFieldMap {
                 continue;
             }
             accounts.put(mapped.getSourceAccountNumber(), mapped);
+            accountRows.put(mapped.getSourceAccountNumber(), row);
         }
 
         Set<String> sourceAccounts = new HashSet<String>();
@@ -79,7 +82,7 @@ public final class SummitRidgeFieldMap {
             sourceAccounts.add(row.get("account_number"));
         }
 
-        mapCash(export.getCash(), accounts, sourceAccounts, exceptions);
+        mapCash(export.getCash(), accounts, accountRows, sourceAccounts, exceptions);
 
         for (Row row : export.getHoldings()) {
             mapHolding(row, accounts, sourceAccounts, exceptions);
@@ -132,7 +135,7 @@ public final class SummitRidgeFieldMap {
         return new MappedAccount(accountNumber, account, profile);
     }
 
-    private void mapCash(List<Row> cashRows, Map<String, MappedAccount> accounts, Set<String> sourceAccounts, List<ConversionException> exceptions) {
+    private void mapCash(List<Row> cashRows, Map<String, MappedAccount> accounts, Map<String, Row> accountRows, Set<String> sourceAccounts, List<ConversionException> exceptions) {
         Map<String, BigDecimal> totals = new LinkedHashMap<String, BigDecimal>();
         Set<String> rejectedCash = new HashSet<String>();
         for (Row row : cashRows) {
@@ -157,12 +160,12 @@ public final class SummitRidgeFieldMap {
             }
             BigDecimal balance = totals.get(mapped.getSourceAccountNumber());
             if (balance == null) {
-                exceptions.add(new ConversionException(Code.MISSING_CASH, mapped.getSourceAccountNumber(), ACCOUNTS + mapped.getSourceAccountNumber(), "",
+                exceptions.add(exception(Code.MISSING_CASH, accountRows.get(mapped.getSourceAccountNumber()), "",
                         "no cash line in cash.csv; balance left unset"));
                 continue;
             }
             if (!fitsMoneyColumn(balance)) {
-                exceptions.add(new ConversionException(Code.INVALID_FIELD, mapped.getSourceAccountNumber(), ACCOUNTS + mapped.getSourceAccountNumber(), "",
+                exceptions.add(exception(Code.INVALID_FIELD, accountRows.get(mapped.getSourceAccountNumber()), "",
                         "cash total " + balance.toPlainString() + " exceeds DECIMAL(14,2); balance left unset"));
                 continue;
             }
