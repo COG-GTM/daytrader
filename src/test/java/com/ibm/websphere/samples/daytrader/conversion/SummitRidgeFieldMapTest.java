@@ -369,7 +369,7 @@ class SummitRidgeFieldMapTest {
                 + "SRA-1,X,DEF,DEF,5,1.00,01/02/2020,,\n", ONE_CASH);
         assertEquals(Arrays.asList("SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.INVALID_FIELD)));
         assertEquals(1, r.getAccount("SRA-1").getHoldings().size());
-        assertNull(r.getAccount("SRA-1").getHoldings().get(0).getMarketPrice());
+        assertNull(r.getAccount("SRA-1").getHoldings().get(0).getSourceMarketPrice());
     }
 
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
