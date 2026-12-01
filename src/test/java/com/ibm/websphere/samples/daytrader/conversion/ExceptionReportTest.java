@@ -168,11 +168,11 @@ class ExceptionReportTest {
     void bidiControlsAreShownNotApplied() {
         ConversionException e = new ConversionException(Code.ORPHAN_RECORD, "SRA-\u202E101", "cash.csv:2", "", "no account");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
-        assertTrue(md.contains("| SRA-\\<U+202E\\>101 |") && md.indexOf('\u202E') < 0, md);
+        assertTrue(md.contains("| SRA-\u27E6U+202E\u27E7101 |") && md.indexOf('\u202E') < 0, md);
         ConversionException spans = new ConversionException(Code.INVALID_FIELD, "SRA-1", "accounts.csv:\u20682", "",
                 "email 'a\u202E@b.com' see https://x.\u2067com");
         String spanMd = new ExceptionReport(Collections.singletonList(spans)).toMarkdown();
-        assertTrue(spanMd.contains("<U+202E>") && spanMd.contains("<U+2067>") && spanMd.contains("<U+2068>")
+        assertTrue(spanMd.contains("\u27E6U+202E\u27E7") && spanMd.contains("\u27E6U+2067\u27E7") && spanMd.contains("\u27E6U+2068\u27E7")
                 && spanMd.indexOf('\u202E') < 0 && spanMd.indexOf('\u2067') < 0 && spanMd.indexOf('\u2068') < 0, spanMd);
     }
 
@@ -186,9 +186,17 @@ class ExceptionReportTest {
                 new ConversionException(Code.ORPHAN_RECORD, " SRA1", "cash.csv:6", "", "no account"));
         String md = new ExceptionReport(rows).toMarkdown();
         assertTrue(md.contains("| SRA 1 |") && md.contains("| SRA\u2423\u24231 |")
-                && md.contains("| SRA\\<U+200B\\>1 |") && md.contains("| SRA\\<U+00A0\\>1 |")
+                && md.contains("| SRA\u27E6U+200B\u27E71 |") && md.contains("| SRA\u27E6U+00A0\u27E71 |")
                 && md.contains("| \u2423SRA1 |"), md);
         assertTrue(md.indexOf('\u200B') < 0 && md.indexOf('\u00A0') < 0, md);
+        List<ConversionException> forged = Arrays.asList(
+                new ConversionException(Code.ORPHAN_RECORD, "SRA\u200B1", "cash.csv:2", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA\u27E6U+200B\u27E71", "cash.csv:3", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA\u24231", "cash.csv:4", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA\u034F1", "cash.csv:5", "", "no account"));
+        String forgedMd = new ExceptionReport(forged).toMarkdown();
+        assertTrue(forgedMd.contains("| SRA\u27E6U+27E6\u27E7U+200B\u27E6U+27E7\u27E71 |")
+                && forgedMd.contains("| SRA\u27E6U+2423\u27E71 |") && forgedMd.contains("| SRA\u27E6U+034F\u27E71 |"), forgedMd);
     }
 
     @Test

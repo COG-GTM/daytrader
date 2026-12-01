@@ -37,6 +37,9 @@ public final class ExceptionReport {
     private static final Map<Code, String> OPERATIONS_MUST_SUPPLY = new EnumMap<Code, String>(Code.class);
 
     /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
+    /** Symbols visible() writes; a literal one in the source is shown as a code point so it cannot pass for what it marks. */
+    private static final String MARKERS = "\u240D\u240A\u2423\u27E6\u27E7";
+
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
     /** Text that GFM autolinks even when escaped (URLs, and any word containing @); shown as a code span so it is never clickable. */
@@ -195,8 +198,8 @@ public final class ExceptionReport {
                 boolean collapsible = i == 0 || next == value.length()
                         || value.charAt(i - 1) == ' ' || value.charAt(next) == ' ';
                 out.append(collapsible ? '\u2423' : ' ');
-            } else if (isInvisible(cp)) {
-                out.append(String.format("<U+%04X>", cp));
+            } else if (isInvisible(cp) || MARKERS.indexOf(cp) >= 0) {
+                out.append(String.format("\u27E6U+%04X\u27E7", cp));
             } else {
                 out.appendCodePoint(cp);
             }
@@ -206,6 +209,10 @@ public final class ExceptionReport {
     }
 
     private static boolean isInvisible(int cp) {
+        if (cp == 0x034F || cp == 0x115F || cp == 0x1160 || cp == 0x17B4 || cp == 0x17B5 || cp == 0x3164 || cp == 0xFFA0
+                || (cp >= 0x180B && cp <= 0x180F) || (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF)) {
+            return true;
+        }
         switch (Character.getType(cp)) {
             case Character.FORMAT:
             case Character.CONTROL:
