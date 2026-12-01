@@ -133,7 +133,7 @@ class ExceptionReportTest {
     @Test
     void committedReportMatchesGeneratedReport() throws IOException {
         String committed = new String(Files.readAllBytes(Paths.get("docs/conversion/summit-ridge-exceptions.md")), StandardCharsets.UTF_8);
-        assertTrue(committed.contains(markdown), "regenerate docs/conversion/summit-ridge-exceptions.md with ExceptionReport.main");
+        assertTrue(committed.endsWith(markdown), "regenerate docs/conversion/summit-ridge-exceptions.md with ExceptionReport.main");
     }
 
     private static String rowFor(String sourceLocation) {
