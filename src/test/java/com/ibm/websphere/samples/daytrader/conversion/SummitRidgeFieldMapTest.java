@@ -382,6 +382,13 @@ class SummitRidgeFieldMapTest {
         assertNull(r.getAccount("SRA-1").getAccount().getBalance());
     }
 
+    @Test
+    void oversizedEmailIsRejectedWithoutRegexMatching() throws IOException {
+        String email = "a@" + new String(new char[100000]).replace("\0", "b.") + "c";
+        ConversionResult r = map(ONE_ACCOUNT + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020," + email + ",1 Main St,ACTIVE\n", HOLDINGS_HEADER, ONE_CASH);
+        assertEquals(Arrays.asList("SRA-2  accounts.csv:3"), keys(r.getExceptions(Code.INVALID_FIELD)));
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }

@@ -135,7 +135,7 @@ public final class SummitRidgeFieldMap {
             }
         }
         String email = row.get("email");
-        if (!email.isEmpty() && !EMAIL.matcher(email).matches()) {
+        if (!email.isEmpty() && email.length() <= TEXT_MAX && !EMAIL.matcher(email).matches()) {
             exceptions.add(exception(Code.INVALID_FIELD, row, "", "email '" + email + "' is not a valid address"));
             valid = false;
         }
