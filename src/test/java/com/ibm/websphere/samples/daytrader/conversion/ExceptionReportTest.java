@@ -236,7 +236,7 @@ class ExceptionReportTest {
                 new ConversionException(Code.ORPHAN_RECORD, "SRA\uD83E\uDEE01", "cash.csv:7", "", "no account"));
         String forgedMd = new ExceptionReport(forged).toMarkdown();
         assertTrue(forgedMd.contains("| SRA\u27E6U+27E6\u27E7U+200B\u27E6U+27E7\u27E71 |")
-                && forgedMd.contains("| SRA\u27E6U+2423\u27E71 |") && forgedMd.contains("| SRA\u27E6U+034F\u27E71 |") && forgedMd.contains("| SRA\u27E6U+2065\u27E71 |") && !forgedMd.contains("| SRA\u27E6U+1FAE0\u27E71 |"), forgedMd);
+                && forgedMd.contains("| SRA\u27E6U+2423\u27E71 |") && forgedMd.contains("| SRA\u27E6U+034F\u27E71 |") && forgedMd.contains("| SRA\u27E6U+2065\u27E71 |") && forgedMd.contains("| SRA\uD83E\uDEE01 |"), forgedMd);
     }
 
     @Test
