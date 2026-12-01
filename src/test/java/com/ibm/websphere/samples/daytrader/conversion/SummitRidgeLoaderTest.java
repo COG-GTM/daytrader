@@ -176,13 +176,14 @@ class SummitRidgeLoaderTest {
         }
         String accounts = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n"
                 + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,t@example.com,1 Main St,ACTIVE\n"
-                + "SRA-2," + longName + ",INDIVIDUAL,SR01,01/02/2020,t@example.com,1 Main St,ACTIVE\n";
+                + "SRA-2,Other Client,INDIVIDUAL,SR01,01/02/2020,t@example.com,1 Main St,ACTIVE\n";
         String holdings = "account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n"
                 + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n";
         String cash = "account_number,cash_type,amount,as_of_date\nSRA-1,CORE,100.00,11/27/2026\nSRA-2,CORE,5.00,11/27/2026\n";
         ConversionResult result = new SummitRidgeFieldMap()
                 .map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
         assertEquals(2, result.getAccounts().size());
+        result.getAccount("SRA-2").getProfile().setFullName(longName.toString());
 
         assertThrows(SQLException.class, () -> new SummitRidgeLoader().load(conn, result));
         assertEquals(0, count("select count(*) from accountprofileejb"));
