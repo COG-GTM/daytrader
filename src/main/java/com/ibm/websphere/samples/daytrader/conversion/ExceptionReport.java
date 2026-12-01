@@ -214,6 +214,9 @@ public final class ExceptionReport {
 
     /** Shows line breaks, spaces a renderer would collapse, and invisible characters, so distinct identifiers look distinct. */
     private static String visible(String value) {
+        if (value.equals("-")) {
+            return "\u27E6U+002D\u27E7";
+        }
         StringBuilder out = new StringBuilder(value.length());
         int i = 0;
         while (i < value.length()) {

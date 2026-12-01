@@ -192,6 +192,16 @@ class ExceptionReportTest {
     }
 
     @Test
+    void literalDashIsDistinctFromBlank() {
+        List<ConversionException> rows = Arrays.asList(
+                new ConversionException(Code.ORPHAN_RECORD, "-", "cash.csv:2", "-", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "", "cash.csv:3", "", "no account"));
+        String md = new ExceptionReport(rows).toMarkdown();
+        assertTrue(md.contains("| \u27E6U+002D\u27E7 | \u27E6U+002D\u27E7 | `cash.csv:2` |")
+                && md.contains("| - | - | `cash.csv:3` |"), md);
+    }
+
+    @Test
     void lookalikeAccountNumbersRenderDistinctly() {
         List<ConversionException> rows = Arrays.asList(
                 new ConversionException(Code.ORPHAN_RECORD, "SRA 1", "cash.csv:2", "", "no account"),
