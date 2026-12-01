@@ -37,8 +37,6 @@ public final class ExceptionReport {
     private static final Map<Code, String> OPERATIONS_MUST_SUPPLY = new EnumMap<Code, String>(Code.class);
 
     /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
-    private static final String BIDI_CONTROLS = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069";
-
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
     /** Text that GFM autolinks even when escaped (URLs, and any word containing @); shown as a code span so it is never clickable. */
@@ -146,6 +144,7 @@ public final class ExceptionReport {
             return "-";
         }
         StringBuilder escaped = new StringBuilder();
+        value = visible(value);
         Matcher link = AUTOLINK.matcher(value);
         int start = 0;
         while (link.find()) {
@@ -159,18 +158,10 @@ public final class ExceptionReport {
 
     private static void escape(String text, StringBuilder out) {
         for (char c : text.toCharArray()) {
-            if (c == '\r') {
-                out.append('\u240D');
-            } else if (c == '\n') {
-                out.append('\u240A');
-            } else if (BIDI_CONTROLS.indexOf(c) >= 0) {
-                out.append(String.format("\\<U+%04X\\>", (int) c));
-            } else {
-                if (MARKDOWN_ACTIVE.indexOf(c) >= 0) {
-                    out.append('\\');
-                }
-                out.append(c);
+            if (MARKDOWN_ACTIVE.indexOf(c) >= 0) {
+                out.append('\\');
             }
+            out.append(c);
         }
     }
 
@@ -186,27 +177,52 @@ public final class ExceptionReport {
             fence.append('`');
         }
         String pad = token.startsWith("`") || token.endsWith("`") ? " " : "";
-        return fence + pad + showBidiControls(token).replace("|", "\\|") + pad + fence;
+        return fence + pad + token.replace("|", "\\|") + pad + fence;
     }
 
-    private static String showBidiControls(String value) {
+    /** Shows line breaks, spaces a renderer would collapse, and invisible characters, so distinct identifiers look distinct. */
+    private static String visible(String value) {
         StringBuilder out = new StringBuilder(value.length());
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (BIDI_CONTROLS.indexOf(c) >= 0) {
-                out.append(String.format("<U+%04X>", (int) c));
+        int i = 0;
+        while (i < value.length()) {
+            int cp = value.codePointAt(i);
+            int next = i + Character.charCount(cp);
+            if (cp == '\r') {
+                out.append('\u240D');
+            } else if (cp == '\n') {
+                out.append('\u240A');
+            } else if (cp == ' ') {
+                boolean collapsible = i == 0 || next == value.length()
+                        || value.charAt(i - 1) == ' ' || value.charAt(next) == ' ';
+                out.append(collapsible ? '\u2423' : ' ');
+            } else if (isInvisible(cp)) {
+                out.append(String.format("<U+%04X>", cp));
             } else {
-                out.append(c);
+                out.appendCodePoint(cp);
             }
+            i = next;
         }
         return out.toString();
+    }
+
+    private static boolean isInvisible(int cp) {
+        switch (Character.getType(cp)) {
+            case Character.FORMAT:
+            case Character.CONTROL:
+            case Character.SPACE_SEPARATOR:
+            case Character.LINE_SEPARATOR:
+            case Character.PARAGRAPH_SEPARATOR:
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static String code(String value) {
         if (value == null || value.isEmpty()) {
             return "-";
         }
-        return "`" + showBidiControls(value).replace('`', '\'').replace("|", "\\|").replace("\r", " ").replace("\n", " ") + "`";
+        return "`" + visible(value).replace('`', '\'').replace("|", "\\|") + "`";
     }
 
     /** Prints the operations report for the bundled sample export. */

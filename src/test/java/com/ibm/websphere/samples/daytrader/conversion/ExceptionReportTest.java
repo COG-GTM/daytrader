@@ -177,6 +177,21 @@ class ExceptionReportTest {
     }
 
     @Test
+    void lookalikeAccountNumbersRenderDistinctly() {
+        List<ConversionException> rows = Arrays.asList(
+                new ConversionException(Code.ORPHAN_RECORD, "SRA 1", "cash.csv:2", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA  1", "cash.csv:3", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA\u200B1", "cash.csv:4", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA\u00A01", "cash.csv:5", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, " SRA1", "cash.csv:6", "", "no account"));
+        String md = new ExceptionReport(rows).toMarkdown();
+        assertTrue(md.contains("| SRA 1 |") && md.contains("| SRA\u2423\u24231 |")
+                && md.contains("| SRA\\<U+200B\\>1 |") && md.contains("| SRA\\<U+00A0\\>1 |")
+                && md.contains("| \u2423SRA1 |"), md);
+        assertTrue(md.indexOf('\u200B') < 0 && md.indexOf('\u00A0') < 0, md);
+    }
+
+    @Test
     void bareLinksAndEmailsAreNeverClickable() {
         ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "SRA-4", "holdings.csv:5", "",
                 "no ticker for CUSIP 2 (see www.evil.example or https://evil.example/a|b or ops@evil.example or a@x.com+b@evil.example or http://x/`y`)");
