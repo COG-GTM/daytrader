@@ -353,6 +353,16 @@ class SummitRidgeFieldMapTest {
         assertEquals(1, r.getAccount("SRA-1").getHoldings().size());
     }
 
+    @Test
+    void textLongerThanItsColumnIsAnException() throws IOException {
+        String longText = new String(new char[251]).replace('\0', 'x');
+        ConversionResult r = map(ONE_ACCOUNT + "SRA-2," + longText + ",INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n",
+                HOLDINGS_HEADER + "SRA-1,CUSIP1," + longText + ",X,5,1.00,01/02/2020,,\n", ONE_CASH);
+        assertEquals(Arrays.asList("SRA-2  accounts.csv:3", "SRA-1 CUSIP1 holdings.csv:2"), keys(r.getExceptions(Code.INVALID_FIELD)));
+        assertNull(r.getAccount("SRA-2"));
+        assertTrue(r.getAccount("SRA-1").getHoldings().isEmpty());
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }

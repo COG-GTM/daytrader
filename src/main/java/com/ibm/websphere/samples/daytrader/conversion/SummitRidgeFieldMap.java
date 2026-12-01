@@ -57,6 +57,8 @@ public final class SummitRidgeFieldMap {
     public static final int MONEY_SCALE = 2;
     /** Largest magnitude a DECIMAL(14,2) money column holds. */
     public static final BigDecimal MONEY_MAX = new BigDecimal("999999999999.99");
+    /** Width of the AdviceWorks VARCHAR columns the mapper fills (profile fields and quote symbol). */
+    public static final int TEXT_MAX = 250;
     /** One local part, one @, and a dotted domain, with no spaces. */
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
 
@@ -121,6 +123,12 @@ public final class SummitRidgeFieldMap {
         for (String field : new String[] { "registration_name", "mailing_address" }) {
             if (row.get(field).isEmpty()) {
                 exceptions.add(exception(Code.INVALID_FIELD, row, "", field + " is blank"));
+                valid = false;
+            }
+        }
+        for (String field : new String[] { "account_number", "registration_name", "mailing_address", "email" }) {
+            if (row.get(field).length() > TEXT_MAX) {
+                exceptions.add(exception(Code.INVALID_FIELD, row, "", field + " is longer than " + TEXT_MAX + " characters"));
                 valid = false;
             }
         }
@@ -200,6 +208,10 @@ public final class SummitRidgeFieldMap {
         }
         if (symbol.isEmpty()) {
             exceptions.add(exception(Code.MISSING_SYMBOL, row, identifier, "no ticker for CUSIP " + cusip + " (" + row.get("description") + ")"));
+            return;
+        }
+        if (symbol.length() > TEXT_MAX) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, cusip, "symbol is longer than " + TEXT_MAX + " characters"));
             return;
         }
 
