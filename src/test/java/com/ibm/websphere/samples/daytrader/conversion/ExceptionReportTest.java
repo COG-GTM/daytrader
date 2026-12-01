@@ -121,7 +121,7 @@ class ExceptionReportTest {
         assertTrue(invalidField.contains("name or address") && invalidField.contains("valid email")
                 && invalidField.contains("positive per-share unit cost from the custodian")
                 && invalidField.contains("open date or lot acquired date that is not in the future")
-                && invalidField.contains("at most 250 characters") && invalidField.contains("numeric price or value"), invalidField);
+                && invalidField.contains("at most 250 characters") && invalidField.contains("at most 32 digits before and 32 after the decimal point"), invalidField);
         assertFalse(md.contains("99999999999999.99"), "must not cap an oversized amount");
     }
 
