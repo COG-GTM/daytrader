@@ -202,6 +202,15 @@ class ExceptionReportTest {
     }
 
     @Test
+    void sourceLocationKeepsBackticks() {
+        List<ConversionException> rows = Arrays.asList(
+                new ConversionException(Code.ORPHAN_RECORD, "SRA-1", "a`b.csv:2", "", "no account"),
+                new ConversionException(Code.ORPHAN_RECORD, "SRA-1", "a'b.csv:2", "", "no account"));
+        String md = new ExceptionReport(rows).toMarkdown();
+        assertTrue(md.contains("| ``a`b.csv:2`` |") && md.contains("| `a'b.csv:2` |"), md);
+    }
+
+    @Test
     void lookalikeAccountNumbersRenderDistinctly() {
         List<ConversionException> rows = Arrays.asList(
                 new ConversionException(Code.ORPHAN_RECORD, "SRA 1", "cash.csv:2", "", "no account"),

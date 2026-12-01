@@ -261,7 +261,7 @@ public final class ExceptionReport {
         if (value == null || value.isEmpty()) {
             return "-";
         }
-        return "`" + visible(value).replace('`', '\'').replace("|", "\\|") + "`";
+        return literalCodeSpan(visible(value));
     }
 
     /** Prints the operations report for the bundled sample export. */
