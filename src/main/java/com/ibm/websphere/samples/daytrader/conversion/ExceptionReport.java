@@ -18,6 +18,7 @@ package com.ibm.websphere.samples.daytrader.conversion;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +72,31 @@ public final class ExceptionReport {
         OPERATIONS_MUST_SUPPLY.put(code, operationsMustSupply);
     }
 
+    private static final List<String> FILE_ORDER = java.util.Arrays.asList("accounts.csv", "cash.csv", "holdings.csv");
+
+    private static final Comparator<ConversionException> BY_SOURCE = new Comparator<ConversionException>() {
+        @Override
+        public int compare(ConversionException a, ConversionException b) {
+            int byFile = Integer.compare(fileRank(a.getSourceLocation()), fileRank(b.getSourceLocation()));
+            return byFile != 0 ? byFile : Integer.compare(lineNumber(a.getSourceLocation()), lineNumber(b.getSourceLocation()));
+        }
+    };
+
+    private static int fileRank(String location) {
+        int colon = location == null ? -1 : location.lastIndexOf(':');
+        int rank = colon < 0 ? -1 : FILE_ORDER.indexOf(location.substring(0, colon));
+        return rank < 0 ? FILE_ORDER.size() : rank;
+    }
+
+    private static int lineNumber(String location) {
+        int colon = location == null ? -1 : location.lastIndexOf(':');
+        try {
+            return colon < 0 ? Integer.MAX_VALUE : Integer.parseInt(location.substring(colon + 1));
+        } catch (NumberFormatException e) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
     private final List<ConversionException> exceptions;
 
     public ExceptionReport(ConversionResult result) {
@@ -80,11 +106,14 @@ public final class ExceptionReport {
     public ExceptionReport(List<ConversionException> exceptions) {
         List<ConversionException> ordered = new ArrayList<ConversionException>();
         for (Code code : Code.values()) {
+            List<ConversionException> group = new ArrayList<ConversionException>();
             for (ConversionException exception : exceptions) {
                 if (exception.getCode() == code) {
-                    ordered.add(exception);
+                    group.add(exception);
                 }
             }
+            Collections.sort(group, BY_SOURCE);
+            ordered.addAll(group);
         }
         this.exceptions = Collections.unmodifiableList(ordered);
     }

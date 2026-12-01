@@ -177,6 +177,19 @@ class ExceptionReportTest {
     }
 
     @Test
+    void exceptionsWithinACodeFollowSourceFileAndLine() {
+        List<ConversionException> rows = Arrays.asList(
+                new ConversionException(Code.INVALID_FIELD, "SRA-5", "holdings.csv:3", "VTI", "price"),
+                new ConversionException(Code.INVALID_FIELD, "SRA-5", "accounts.csv:5", "", "name"),
+                new ConversionException(Code.INVALID_FIELD, "SRA-10", "accounts.csv:10", "", "email"),
+                new ConversionException(Code.INVALID_FIELD, "SRA-2", "accounts.csv:2", "", "cash total"));
+        List<ConversionException> ordered = new ExceptionReport(rows).getExceptions();
+        assertEquals(Arrays.asList("accounts.csv:2", "accounts.csv:5", "accounts.csv:10", "holdings.csv:3"),
+                Arrays.asList(ordered.get(0).getSourceLocation(), ordered.get(1).getSourceLocation(),
+                        ordered.get(2).getSourceLocation(), ordered.get(3).getSourceLocation()));
+    }
+
+    @Test
     void lookalikeAccountNumbersRenderDistinctly() {
         List<ConversionException> rows = Arrays.asList(
                 new ConversionException(Code.ORPHAN_RECORD, "SRA 1", "cash.csv:2", "", "no account"),
