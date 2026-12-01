@@ -220,9 +220,13 @@ class ExceptionReportTest {
         String md = new ExceptionReport(Arrays.asList(
                 new ConversionException(Code.ORPHAN_RECORD, "SRA-\u05D012", "cash.csv:2", "", "no account"),
                 new ConversionException(Code.ORPHAN_RECORD, "SRA-12\u05D0", "cash.csv:3", "", "no account"),
-                new ConversionException(Code.ORPHAN_RECORD, "SRA-\u0661\u0662", "cash.csv:4", "", "no account"))).toMarkdown();
+                new ConversionException(Code.ORPHAN_RECORD, "SRA-\u0661\u0662", "cash.csv:4", "", "no account"),
+                new ConversionException(Code.MISSING_SYMBOL, "SRA-\u062812", "holdings.csv:5", "G9T00X100",
+                        "no ticker for CUSIP G9T00X100 (\u0635\u0646\u062F\u0648\u0642 \u05E7\u05E8\u05DF)"))).toMarkdown();
         assertTrue(md.contains("| SRA-\u27E6U+05D0\u27E712 |") && md.contains("| SRA-12\u27E6U+05D0\u27E7 |")
-                && md.contains("| SRA-\u27E6U+0661\u27E7\u27E6U+0662\u27E7 |"), md);
+                && md.contains("| SRA-\u27E6U+0661\u27E7\u27E6U+0662\u27E7 |")
+                && md.contains("| SRA-\u27E6U+0628\u27E712 |"), md);
+        assertTrue(md.contains("(\u0635\u0646\u062F\u0648\u0642 \u05E7\u05E8\u05DF)"), "descriptions stay readable");
     }
 
     @Test

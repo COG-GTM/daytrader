@@ -164,8 +164,8 @@ public final class ExceptionReport {
         for (ConversionException exception : exceptions) {
             md.append("| ").append(n++)
                     .append(" | ").append(cell(category(exception.getCode())))
-                    .append(" | ").append(cell(exception.getAccountNumber()))
-                    .append(" | ").append(cell(exception.getSymbol()))
+                    .append(" | ").append(cell(exception.getAccountNumber(), true))
+                    .append(" | ").append(cell(exception.getSymbol(), true))
                     .append(" | ").append(code(exception.getSourceLocation()))
                     .append(" | ").append(cell(exception.getDetail()))
                     .append(" | ").append(cell(operationsMustSupply(exception.getCode())))
@@ -175,11 +175,15 @@ public final class ExceptionReport {
     }
 
     private static String cell(String value) {
+        return cell(value, false);
+    }
+
+    private static String cell(String value, boolean identifier) {
         if (value == null || value.isEmpty()) {
             return "-";
         }
         StringBuilder escaped = new StringBuilder();
-        value = visible(value);
+        value = visible(value, identifier);
         Matcher link = AUTOLINK.matcher(value);
         int start = 0;
         while (link.find()) {
@@ -219,8 +223,8 @@ public final class ExceptionReport {
         return fence + pad + token.replace("|", "\\|") + pad + fence;
     }
 
-    /** Shows line breaks, spaces a renderer would collapse, and invisible characters, so distinct identifiers look distinct. */
-    private static String visible(String value) {
+    /** Shows line breaks, spaces a renderer would collapse, and invisible characters (and, in identifiers, right-to-left ones), so distinct identifiers look distinct. */
+    private static String visible(String value, boolean identifier) {
         if (value.equals("-")) {
             return "\u27E6U+002D\u27E7";
         }
@@ -237,7 +241,7 @@ public final class ExceptionReport {
                 boolean collapsible = i == 0 || next == value.length()
                         || value.charAt(i - 1) == ' ' || value.charAt(next) == ' ';
                 out.append(collapsible ? '\u2423' : ' ');
-            } else if (isInvisible(cp) || isRightToLeft(cp) || MARKERS.indexOf(cp) >= 0) {
+            } else if (isInvisible(cp) || (identifier && isRightToLeft(cp)) || MARKERS.indexOf(cp) >= 0) {
                 out.append(String.format("\u27E6U+%04X\u27E7", cp));
             } else {
                 out.appendCodePoint(cp);
@@ -277,7 +281,7 @@ public final class ExceptionReport {
         if (value == null || value.isEmpty()) {
             return "-";
         }
-        return literalCodeSpan(visible(value));
+        return literalCodeSpan(visible(value, true));
     }
 
     /** Prints the operations report for the bundled sample export. */
