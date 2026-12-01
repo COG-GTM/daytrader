@@ -8,4 +8,5 @@
 /wlp/
 /openliberty/
 .factorypath
-.DS_Storederby.log
+.DS_Store
+derby.log
