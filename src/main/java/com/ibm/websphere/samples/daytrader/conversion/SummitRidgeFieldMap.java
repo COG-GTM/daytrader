@@ -57,6 +57,8 @@ public final class SummitRidgeFieldMap {
     public static final int MONEY_SCALE = 2;
     /** Largest magnitude a DECIMAL(14,2) money column holds. */
     public static final BigDecimal MONEY_MAX = new BigDecimal("999999999999.99");
+    /** Bound on integer and fraction digits, so an exponent such as 1E999999999 cannot expand into a huge number. */
+    private static final int DECIMAL_DIGITS_MAX = 32;
     /** Width of the AdviceWorks VARCHAR columns the mapper fills (profile fields and quote symbol). */
     public static final int TEXT_MAX = 250;
     /** One local part, one @, and a dotted domain, with no spaces. */
@@ -315,7 +317,12 @@ public final class SummitRidgeFieldMap {
     private static BigDecimal parseDecimal(Row row, String column, List<ConversionException> exceptions, String identifier, Code code) {
         String value = row.get(column);
         try {
-            return new BigDecimal(value);
+            BigDecimal parsed = new BigDecimal(value);
+            if (parsed.scale() > DECIMAL_DIGITS_MAX || parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX) {
+                exceptions.add(exception(code, row, identifier, column + " '" + value + "' has too many digits"));
+                return null;
+            }
+            return parsed;
         } catch (NumberFormatException e) {
             exceptions.add(exception(code, row, identifier, column + " '" + value + "' is not a number"));
             return null;
