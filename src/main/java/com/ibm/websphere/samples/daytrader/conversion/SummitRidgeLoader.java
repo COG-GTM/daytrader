@@ -76,7 +76,9 @@ public final class SummitRidgeLoader {
             holdingCount += mapped.getHoldings().size();
         }
 
-        boolean autoCommit = conn.getAutoCommit();
+        if (!conn.getAutoCommit()) {
+            throw new SQLException("Refusing to load: the connection has an open transaction; pass one in auto-commit mode");
+        }
         conn.setAutoCommit(false);
         try {
             List<String> mappedUserIds = new ArrayList<String>(userIds);
@@ -116,7 +118,7 @@ public final class SummitRidgeLoader {
             conn.rollback();
             throw e;
         } finally {
-            conn.setAutoCommit(autoCommit);
+            conn.setAutoCommit(true);
         }
 
         return readBack(conn, userIds, result.getExceptions(), heldOut, holdingsHeldOut);

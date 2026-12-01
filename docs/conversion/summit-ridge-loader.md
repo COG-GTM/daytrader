@@ -16,6 +16,8 @@ Tests: `SummitRidgeLoaderTest` (`mvn test`, embedded Derby built from `src/main/
   lists held-out accounts and their holding count. Holding-level exceptions keep out only that holding.
 - One transaction: refused before writing if any converted account number is already loaded, and rolled
   back on any error, so a load is all or nothing.
+  The connection must be in auto-commit mode (no open transaction of the caller's), so the load never
+  commits or rolls back someone else's work.
 - `ACCOUNTID` and `HOLDINGID` are reserved from `KEYGENEJB` (`account`, `holding`) and the key values are
   advanced, so the application keeps generating unique keys afterwards.
 - The export has no passwords or card numbers. Profiles get `PASSWD` = `AccountProfileDataBean.NO_LOGIN_PASSWORD`

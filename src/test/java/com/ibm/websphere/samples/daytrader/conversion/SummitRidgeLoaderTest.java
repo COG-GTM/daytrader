@@ -169,6 +169,29 @@ class SummitRidgeLoaderTest {
     }
 
     @Test
+    void connectionWithOpenTransactionIsRefusedAndLeftAlone() throws Exception {
+        conn.setAutoCommit(false);
+        Statement stmt = conn.createStatement();
+        stmt.executeUpdate("insert into keygenejb (keyname, keyval) values ('caller', 7)");
+        stmt.close();
+        SQLException refused = assertThrows(SQLException.class, this::loadSample);
+        assertTrue(refused.getMessage().contains("open transaction"), refused.getMessage());
+        assertFalse(conn.getAutoCommit());
+        assertEquals(7, count("select keyval from keygenejb where keyname = 'caller'"));
+        assertEquals(0, count("select count(*) from accountejb"));
+        conn.rollback();
+        assertEquals(0, count("select count(*) from keygenejb where keyname = 'caller'"));
+        conn.rollback();
+        conn.setAutoCommit(true);
+    }
+
+    @Test
+    void testDatabasePathWithUrlAttributesIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> TestDatabase.onDisk(java.nio.file.Paths.get("target/x;databaseName=other")));
+    }
+
+    @Test
     void failedLoadRollsBackEverything() throws Exception {
         StringBuilder longName = new StringBuilder();
         for (int i = 0; i < 260; i++) {
