@@ -30,6 +30,7 @@ import javax.sql.DataSource;
 
 import com.ibm.websphere.samples.daytrader.conversion.ClientPortfolioPage;
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult;
+import com.ibm.websphere.samples.daytrader.conversion.LoadFailure;
 import com.ibm.websphere.samples.daytrader.conversion.ReconciliationReport;
 import com.ibm.websphere.samples.daytrader.conversion.ScorecardPage;
 import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeExport;
@@ -107,10 +108,7 @@ public class SummitRidgeConversionServlet extends HttpServlet {
                 conn.close();
             }
         } catch (SQLException e) {
-            // A refusal, or a duplicate key because a concurrent load committed the sample first, is a conflict; anything else is a failure.
-            boolean conflict = String.valueOf(e.getMessage()).startsWith("Refusing to load")
-                    || (String.valueOf(e.getSQLState()).startsWith("23") && sampleLoaded(result));
-            if (conflict) {
+            if (LoadFailure.isConflict(e, () -> sampleLoaded(result))) {
                 // One line, so repeat requests cannot flood the log with stack traces.
                 Log.log("SummitRidgeConversionServlet: Summit Ridge sample load refused: " + e.getMessage());
                 resp.sendError(HttpServletResponse.SC_CONFLICT, "The Summit Ridge sample was not loaded; it may already be loaded. See the server log.");
