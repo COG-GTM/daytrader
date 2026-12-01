@@ -117,7 +117,8 @@ class ExceptionReportTest {
         assertTrue(md.contains("| Account not converted (`ACCOUNT_NOT_CONVERTED`) | 1 |"), md);
         assertTrue(md.contains("| Account | Security or cash type |"), md);
         assertTrue(ExceptionReport.operationsMustSupply(Code.ACCOUNT_NOT_CONVERTED).contains("not validated"));
-        assertTrue(ExceptionReport.operationsMustSupply(Code.ACCOUNT_NOT_CONVERTED).contains("correct it on this record too"));
+        assertTrue(ExceptionReport.operationsMustSupply(Code.ACCOUNT_NOT_CONVERTED).contains("change it on this record too"));
+        assertTrue(ExceptionReport.operationsMustSupply(Code.ACCOUNT_NOT_CONVERTED).contains("attaches to whichever account has the old number"));
         assertTrue(md.contains("First resolve its account's accounts.csv exception"), md);
         assertTrue(md.contains("will not be truncated"), md);
         assertTrue(ExceptionReport.operationsMustSupply(Code.DUPLICATE_ACCOUNT).contains("corrected export that keeps only that record"));
