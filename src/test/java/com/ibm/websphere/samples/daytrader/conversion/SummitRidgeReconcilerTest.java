@@ -285,6 +285,20 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void accountOpenedInTheFutureIsHeldOutWithItsRecords() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n"
+                + "SRA-2,Other Client,INDIVIDUAL,SR01,01/02/2999,,2 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-2,037833100,AAPL,APPLE INC,5,92.15,05/03/2016,231.40,1157.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\nSRA-2,CORE,40.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.ACCOUNTS, "2", "1", "1", "1");
+        assertLine(report, Measure.POSITIONS, "1", "1", "0", "0");
+        assertLine(report, Measure.CASH, "140.00", "40.00", "100.00", "100.00");
+        assertEquals(Code.INVALID_FIELD, report.getHeldOut().get(0).getException().getCode());
+    }
+
+    @Test
     void reportPrintsOneRowPerMeasureAndPerException() throws Exception {
         String text = loadSampleAndReconcile().toString();
         assertTrue(text.startsWith("RECONCILED: 0 breaks, 7 exceptions held out"), text);
