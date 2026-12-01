@@ -13,5 +13,6 @@ transform () {
 transform "../src/main/java/com/ibm/websphere/samples/daytrader/impl/ejb3/TradeSLSBBean.java"
 transform "../src/main/java/com/ibm/websphere/samples/daytrader/impl/direct/TradeDirect.java"
 transform "../src/main/java/com/ibm/websphere/samples/daytrader/impl/direct/TradeDirectDBUtils.java"
+transform "../src/main/java/com/ibm/websphere/samples/daytrader/web/servlet/SummitRidgeConversionServlet.java"
 
 
