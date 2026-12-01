@@ -129,7 +129,7 @@ class ExceptionReportTest {
                 && invalidField.contains("open date or lot acquired date that is not in the future")
                 && invalidField.contains("at most 250 characters")
                 && invalidField.contains("whole cash balance unset")
-                && invalidField.contains("which record is authoritative") && invalidField.contains("confirmation that it is unavailable so it can be left blank") && invalidField.contains("corrected export that keeps only that record") && invalidField.contains("needs no corrected value") && invalidField.contains("different accounts that share a mis-keyed number")
+                && invalidField.contains("which record is authoritative") && invalidField.contains("confirmation that it is unavailable so it can be left blank") && invalidField.contains("corrected export that keeps only that record") && invalidField.contains("needs no corrected value") && invalidField.contains("confirms a rejected amount as is") && invalidField.contains("different accounts that share a mis-keyed number")
                 && ExceptionReport.operationsMustSupply(Code.DUPLICATE_ACCOUNT).contains("give each its correct account number") && invalidField.contains("at most 32 digits before and 32 after the decimal point"), invalidField);
         assertFalse(md.contains("99999999999999.99"), "must not cap an oversized amount");
     }
