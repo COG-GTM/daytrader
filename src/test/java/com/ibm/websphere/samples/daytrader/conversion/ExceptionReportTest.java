@@ -112,6 +112,9 @@ class ExceptionReportTest {
         assertTrue(md.contains("| Account not converted (`ACCOUNT_NOT_CONVERTED`) | 1 |"), md);
         assertTrue(md.contains("resolve its account's accounts.csv exception first"), md);
         assertTrue(md.contains("will not be truncated"), md);
+        String invalidField = ExceptionReport.operationsMustSupply(Code.INVALID_FIELD);
+        assertTrue(invalidField.contains("name or address") && invalidField.contains("valid email")
+                && invalidField.contains("positive per-share unit cost from the custodian"), invalidField);
         assertFalse(md.contains("99999999999999.99"), "must not cap an oversized amount");
     }
 

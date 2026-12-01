@@ -53,7 +53,7 @@ public final class ExceptionReport {
         define(Code.MISSING_CASH, "Missing cash",
                 "The account's cash balance as of the export date (a zero balance only if confirmed).");
         define(Code.INVALID_FIELD, "Invalid field",
-                "A corrected value for the field named in the issue; for an amount that exceeds DECIMAL(14,2), confirmation of the true amount and how it should be split or held, since it will not be truncated.");
+                "The source-confirmed value for the field named in the issue (e.g. the client's name or address, a valid email, a positive per-share unit cost from the custodian, a real date, a whole-cent amount); for an amount that exceeds DECIMAL(14,2), confirmation of the true amount and how it should be split or held, since it will not be truncated.");
         define(Code.DUPLICATE_ACCOUNT, "Duplicate account",
                 "Which accounts.csv record is authoritative for this account number.");
     }
