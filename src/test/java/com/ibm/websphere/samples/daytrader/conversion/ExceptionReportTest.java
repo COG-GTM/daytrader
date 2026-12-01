@@ -162,6 +162,13 @@ class ExceptionReportTest {
     }
 
     @Test
+    void bidiControlsAreShownNotApplied() {
+        ConversionException e = new ConversionException(Code.ORPHAN_RECORD, "SRA-\u202E101", "cash.csv:2", "", "no account");
+        String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
+        assertTrue(md.contains("| SRA-\\<U+202E\\>101 |") && md.indexOf('\u202E') < 0, md);
+    }
+
+    @Test
     void bareLinksAndEmailsAreNeverClickable() {
         ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "SRA-4", "holdings.csv:5", "",
                 "no ticker for CUSIP 2 (see www.evil.example or https://evil.example/a|b or ops@evil.example or a@x.com+b@evil.example or http://x/`y`)");

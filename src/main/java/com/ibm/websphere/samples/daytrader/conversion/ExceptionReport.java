@@ -37,6 +37,8 @@ public final class ExceptionReport {
     private static final Map<Code, String> OPERATIONS_MUST_SUPPLY = new EnumMap<Code, String>(Code.class);
 
     /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
+    private static final String BIDI_CONTROLS = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069";
+
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
     /** Text that GFM autolinks even when escaped (URLs, and any word containing @); shown as a code span so it is never clickable. */
@@ -161,6 +163,8 @@ public final class ExceptionReport {
                 out.append('\u240D');
             } else if (c == '\n') {
                 out.append('\u240A');
+            } else if (BIDI_CONTROLS.indexOf(c) >= 0) {
+                out.append(String.format("\\<U+%04X\\>", (int) c));
             } else {
                 if (MARKDOWN_ACTIVE.indexOf(c) >= 0) {
                     out.append('\\');
