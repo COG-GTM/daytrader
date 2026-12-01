@@ -366,8 +366,8 @@ class SummitRidgeFieldMapTest {
     @Test
     void malformedMarketValueIsAnException() throws IOException {
         ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1.00,01/02/2020,n/a,\n"
-                + "SRA-1,X,DEF,DEF,5,1.00,01/02/2020,,\n", ONE_CASH);
-        assertEquals(Arrays.asList("SRA-1 ABC holdings.csv:2"), keys(r.getExceptions(Code.INVALID_FIELD)));
+                + "SRA-1,X,DEF,DEF,5,1.00,01/02/2020,,\n" + "SRA-1,X,GHI,GHI,5,1.00,01/02/2020,1.00,n/a\n", ONE_CASH);
+        assertEquals(Arrays.asList("SRA-1 ABC holdings.csv:2", "SRA-1 GHI holdings.csv:4"), keys(r.getExceptions(Code.INVALID_FIELD)));
         assertEquals(1, r.getAccount("SRA-1").getHoldings().size());
         assertNull(r.getAccount("SRA-1").getHoldings().get(0).getSourceMarketPrice());
     }
