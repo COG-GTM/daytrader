@@ -36,6 +36,7 @@ import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeExport;
 import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeFieldMap;
 import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeLoader;
 import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciler;
+import com.ibm.websphere.samples.daytrader.util.Log;
 
 /**
  * Summit Ridge conversion pages (demo): the reconciliation scorecard at /conversion/scorecard, each
@@ -48,6 +49,7 @@ public class SummitRidgeConversionServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
 
     @Resource(lookup = "jdbc/TradeDataSource")
+    //@Resource(lookup = "java:/jdbc/TradeDataSource")
     private DataSource dataSource;
 
     @Override
@@ -101,7 +103,8 @@ public class SummitRidgeConversionServlet extends HttpServlet {
                 conn.close();
             }
         } catch (SQLException e) {
-            resp.sendError(HttpServletResponse.SC_CONFLICT, e.getMessage());
+            Log.error("SummitRidgeConversionServlet: Summit Ridge sample load refused or failed", e);
+            resp.sendError(HttpServletResponse.SC_CONFLICT, "The Summit Ridge sample could not be loaded; it may already be loaded. See the server log.");
             return;
         }
         resp.sendRedirect(req.getContextPath() + "/conversion/scorecard");
