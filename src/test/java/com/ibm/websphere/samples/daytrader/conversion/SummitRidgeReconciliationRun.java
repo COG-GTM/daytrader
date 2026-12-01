@@ -29,8 +29,9 @@ import java.sql.SQLException;
  *   -Dexec.mainClass=com.ibm.websphere.samples.daytrader.conversion.SummitRidgeReconciliationRun</pre>
  *
  * Reconciles the database {@link SummitRidgeTestDatabaseRun} left at target/summit-ridge-testdb (or the
- * path given as the first argument); if there is none yet, loads the sample export into an in-memory database
- * instead, leaving the path free for {@link SummitRidgeTestDatabaseRun}.
+ * path given as the first argument). If the default path does not exist yet, loads the sample export into an
+ * in-memory database instead, leaving the path free for {@link SummitRidgeTestDatabaseRun}; a path given as an
+ * argument must exist.
  * Exits with status 1 when the reconciliation does not balance.
  */
 public final class SummitRidgeReconciliationRun {
@@ -41,6 +42,9 @@ public final class SummitRidgeReconciliationRun {
         ConversionResult result = new SummitRidgeFieldMap().map(export);
         ReconciliationReport report;
         boolean loadedNow = !Files.exists(directory);
+        if (loadedNow && args.length > 0) {
+            throw new IllegalStateException(directory + " does not exist; nothing to reconcile");
+        }
         Connection conn = loadedNow ? TestDatabase.inMemory("summit-ridge-reconciliation") : TestDatabase.open(directory);
         try {
             if (loadedNow) {
