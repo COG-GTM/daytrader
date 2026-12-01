@@ -1,0 +1,268 @@
+/**
+ * (C) Copyright IBM Corporation 2026.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.websphere.samples.daytrader.conversion;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.math.BigDecimal;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
+import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedAccount;
+import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedHolding;
+import com.ibm.websphere.samples.daytrader.entities.HoldingDataBean;
+
+class SummitRidgeFieldMapTest {
+
+    private static final String ACCOUNTS_HEADER = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n";
+    private static final String HOLDINGS_HEADER = "account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n";
+    private static final String CASH_HEADER = "account_number,cash_type,amount,as_of_date\n";
+    private static final String ONE_ACCOUNT = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,t@example.com,\"1 Main St, Denver, CO 80202\",ACTIVE\n";
+    private static final String ONE_CASH = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+
+    private static SummitRidgeExport sample;
+    private static ConversionResult result;
+
+    @BeforeAll
+    static void mapSample() throws IOException {
+        sample = SummitRidgeExport.readSample();
+        result = new SummitRidgeFieldMap().map(sample);
+    }
+
+    @Test
+    void sampleExportHasSixAccountsEighteenHoldingsNineCashLines() {
+        assertEquals(6, sample.getAccounts().size());
+        assertEquals(18, sample.getHoldings().size());
+        assertEquals(9, sample.getCash().size());
+    }
+
+    @Test
+    void mapsEverySampleAccountToProfileAndAccount() {
+        assertEquals(6, result.getAccounts().size());
+        MappedAccount ellison = result.getAccount("SRA-100101");
+        assertEquals("SRA-100101", ellison.getProfile().getUserID());
+        assertEquals("SRA-100101", ellison.getAccount().getProfileID());
+        assertEquals("Margaret Ellison", ellison.getProfile().getFullName());
+        assertEquals("14 Larkspur Ln, Boulder, CO 80302", ellison.getProfile().getAddress());
+        assertEquals("m.ellison@example.com", ellison.getProfile().getEmail());
+        assertNull(ellison.getProfile().getPassword());
+        assertNull(ellison.getProfile().getCreditCard());
+        assertNull(ellison.getAccount().getAccountID());
+        assertEquals(0, ellison.getAccount().getLoginCount());
+        assertEquals(0, ellison.getAccount().getLogoutCount());
+        assertNull(ellison.getAccount().getLastLogin());
+        assertSame(ellison.getProfile(), ellison.getAccount().getProfile());
+        assertSame(ellison.getAccount(), ellison.getProfile().getAccount());
+    }
+
+    @Test
+    void openDateIsMidnightEasternOnTheExportedDay() {
+        ZonedDateTime created = result.getAccount("SRA-100101").getAccount().getCreationDate().toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE);
+        assertEquals("2011-03-14T00:00-04:00[America/New_York]", created.toString());
+    }
+
+    @Test
+    void cashLinesSumExactlyIntoBalanceAndOpenBalance() {
+        assertMoney("52450.33", result.getAccount("SRA-100101").getAccount().getBalance());
+        assertMoney("52450.33", result.getAccount("SRA-100101").getAccount().getOpenBalance());
+        assertMoney("1749.60", result.getAccount("SRA-100215").getAccount().getBalance());
+        assertMoney("245500.00", result.getAccount("SRA-100512").getAccount().getBalance());
+    }
+
+    @Test
+    void totalCashMappedEqualsTotalCashExported() {
+        BigDecimal exported = BigDecimal.ZERO;
+        for (SummitRidgeExport.Row row : sample.getCash()) {
+            exported = exported.add(new BigDecimal(row.get("amount")));
+        }
+        BigDecimal mapped = BigDecimal.ZERO;
+        for (MappedAccount account : result.getAccounts()) {
+            mapped = mapped.add(account.getAccount().getBalance());
+        }
+        assertMoney("310628.02", exported);
+        assertEquals(0, exported.compareTo(mapped));
+    }
+
+    @Test
+    void mapsCleanHoldingFieldByField() {
+        MappedHolding apple = holding("SRA-100101", "AAPL");
+        HoldingDataBean bean = apple.getHolding();
+        assertEquals(150.0, bean.getQuantity());
+        assertMoney("92.15", bean.getPurchasePrice());
+        assertEquals("AAPL", bean.getQuoteID());
+        assertSame(result.getAccount("SRA-100101").getAccount(), bean.getAccount());
+        assertNull(bean.getHoldingID());
+        assertEquals("2016-05-03T00:00-04:00[America/New_York]", bean.getPurchaseDate().toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toString());
+        assertEquals("037833100", apple.getCusip());
+        assertMoney("231.40", apple.getSourceMarketPrice());
+        assertMoney("34710.00", apple.getSourceMarketValue());
+        assertEquals("holdings.csv:2", apple.getSourceLocation());
+    }
+
+    @Test
+    void keepsFractionalShares() {
+        assertEquals(210.5, holding("SRA-100101", "VTI").getHolding().getQuantity());
+    }
+
+    @Test
+    void elevenHoldingsMapAndSevenAreExceptions() {
+        int mapped = 0;
+        for (MappedAccount account : result.getAccounts()) {
+            mapped += account.getHoldings().size();
+        }
+        assertEquals(11, mapped);
+        assertEquals(7, result.getExceptions().size());
+        assertEquals(sample.getHoldings().size(), mapped + result.getExceptions().size());
+    }
+
+    @Test
+    void holdingsWithNoPurchasePriceAreExceptionsNotGuessed() {
+        List<ConversionException> missing = result.getExceptions(Code.MISSING_COST_BASIS);
+        assertEquals(Arrays.asList("SRA-100215 VTI holdings.csv:8", "SRA-100340 BRK.B holdings.csv:11"), keys(missing));
+        assertNoHolding("SRA-100215", "VTI");
+        assertNoHolding("SRA-100340", "BRK.B");
+    }
+
+    @Test
+    void unitCostWithSubCentPrecisionIsAnExceptionNotRounded() {
+        assertEquals(Arrays.asList("SRA-100215 WMT holdings.csv:10"), keys(result.getExceptions(Code.COST_BASIS_PRECISION)));
+        assertNoHolding("SRA-100215", "WMT");
+    }
+
+    @Test
+    void securitiesWithNoTickerAreExceptions() {
+        assertEquals(Arrays.asList("SRA-100512 912828YK0 holdings.csv:16", "SRA-100512 G9T00X100 holdings.csv:17"),
+                keys(result.getExceptions(Code.MISSING_SYMBOL)));
+    }
+
+    @Test
+    void zeroShareResidualIsAnException() {
+        assertEquals(Arrays.asList("SRA-100477 TSLA holdings.csv:14"), keys(result.getExceptions(Code.INVALID_QUANTITY)));
+        assertNoHolding("SRA-100477", "TSLA");
+    }
+
+    @Test
+    void holdingForUnknownAccountIsAnException() {
+        assertEquals(Arrays.asList("SRA-100999 XOM holdings.csv:19"), keys(result.getExceptions(Code.ORPHAN_RECORD)));
+        assertNull(result.getAccount("SRA-100999"));
+    }
+
+    @Test
+    void accountWithNoCashLineKeepsBalanceUnset() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER, CASH_HEADER);
+        assertNull(r.getAccount("SRA-1").getAccount().getBalance());
+        assertEquals(Arrays.asList("SRA-1  accounts.csv:SRA-1"), keys(r.getExceptions(Code.MISSING_CASH)));
+    }
+
+    @Test
+    void cashForUnknownAccountIsAnException() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER, ONE_CASH + "SRA-2,CORE,5.00,11/27/2026\n");
+        assertEquals(Arrays.asList("SRA-2 CORE cash.csv:3"), keys(r.getExceptions(Code.ORPHAN_RECORD)));
+        assertMoney("100.00", r.getAccount("SRA-1").getAccount().getBalance());
+    }
+
+    @Test
+    void cashWithFractionalCentsIsAnException() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER, ONE_CASH + "SRA-1,MMF_SWEEP,0.005,11/27/2026\n");
+        assertEquals(1, r.getExceptions(Code.INVALID_FIELD).size());
+        assertMoney("100.00", r.getAccount("SRA-1").getAccount().getBalance());
+    }
+
+    @Test
+    void unitCostWithTrailingZerosIsNotAPrecisionException() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT, HOLDINGS_HEADER + "SRA-1,X,abc,ABC CORP,10,12.5000,01/02/2020,13.00,130.00\n", ONE_CASH);
+        assertTrue(r.getExceptions().isEmpty());
+        HoldingDataBean bean = r.getAccount("SRA-1").getHoldings().get(0).getHolding();
+        assertEquals("ABC", bean.getQuoteID());
+        assertEquals(0, new BigDecimal("12.50").compareTo(bean.getPurchasePrice()));
+    }
+
+    @Test
+    void badDatesAndQuantitiesAreExceptions() throws IOException {
+        ConversionResult r = map(ACCOUNTS_HEADER + "SRA-1,A,INDIVIDUAL,SR01,2020-01-02,,,ACTIVE\n"
+                + "SRA-2,B,INDIVIDUAL,SR01,01/02/2020,,,ACTIVE\n",
+                HOLDINGS_HEADER + "SRA-2,X,ABC,ABC,ten,1.00,01/02/2020,,\n" + "SRA-2,X,DEF,DEF,-5,1.00,01/02/2020,,\n"
+                        + "SRA-2,X,GHI,GHI,5,1.00,13/45/2020,,\n",
+                CASH_HEADER + "SRA-2,CORE,1.00,11/27/2026\n");
+        assertNull(r.getAccount("SRA-1"));
+        assertEquals(2, r.getExceptions(Code.INVALID_FIELD).size());
+        assertEquals(2, r.getExceptions(Code.INVALID_QUANTITY).size());
+        assertTrue(r.getAccount("SRA-2").getHoldings().isEmpty());
+        assertNull(r.getAccount("SRA-2").getProfile().getEmail());
+    }
+
+    @Test
+    void duplicateAccountNumberIsAnException() throws IOException {
+        ConversionResult r = map(ONE_ACCOUNT + "SRA-1,Other Client,INDIVIDUAL,SR01,01/02/2021,,,ACTIVE\n", HOLDINGS_HEADER, ONE_CASH);
+        assertEquals(1, r.getAccounts().size());
+        assertEquals("Test Client", r.getAccount("SRA-1").getProfile().getFullName());
+        assertEquals(Arrays.asList("SRA-1  accounts.csv:3"), keys(r.getExceptions(Code.DUPLICATE_ACCOUNT)));
+    }
+
+    @Test
+    void csvParserHandlesQuotesAndRejectsRaggedRows() {
+        assertEquals(Arrays.asList("a", "b, c", "say \"hi\"", ""), SummitRidgeExport.parseLine("a,\"b, c\",\"say \"\"hi\"\"\","));
+        assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\n1,2,3\n")));
+        assertThrows(IOException.class, () -> SummitRidgeExport.readCsv("x.csv", new StringReader("")));
+    }
+
+    private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
+        return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
+    }
+
+    private static MappedHolding holding(String accountNumber, String symbol) {
+        for (MappedHolding holding : result.getAccount(accountNumber).getHoldings()) {
+            if (holding.getHolding().getQuoteID().equals(symbol)) {
+                return holding;
+            }
+        }
+        throw new AssertionError("no " + symbol + " holding in " + accountNumber);
+    }
+
+    private static void assertNoHolding(String accountNumber, String symbol) {
+        MappedAccount account = result.getAccount(accountNumber);
+        assertNotNull(account);
+        for (MappedHolding holding : account.getHoldings()) {
+            assertTrue(!holding.getHolding().getQuoteID().equals(symbol), symbol + " should not be mapped for " + accountNumber);
+        }
+    }
+
+    private static List<String> keys(List<ConversionException> exceptions) {
+        List<String> keys = new ArrayList<String>();
+        for (ConversionException e : exceptions) {
+            keys.add(e.getAccountNumber() + " " + e.getSymbol() + " " + e.getSourceLocation());
+        }
+        return keys;
+    }
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertNotNull(actual);
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), "expected " + expected + " but was " + actual);
+    }
+}
