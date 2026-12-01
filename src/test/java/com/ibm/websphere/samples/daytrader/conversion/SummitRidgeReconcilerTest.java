@@ -290,7 +290,7 @@ class SummitRidgeReconcilerTest {
         assertTrue(text.startsWith("RECONCILED: 0 breaks, 7 exceptions held out"), text);
         assertTrue(text.contains("| Market value | $707717.28 | $395970.03 | $311747.25 | $311747.25 | $0.00 |"), text);
         assertTrue(text.contains("| Cash | $310628.02 | $0.00 | $310628.02 | $310628.02 | $0.00 |"), text);
-        assertTrue(text.contains("| SRA-100215 | VTI | MISSING_COST_BASIS | 1 | $91680.00 | $0.00 | holdings.csv:8 |"), text);
+        assertTrue(text.contains("| SRA-100215 | VTI | MISSING_COST_BASIS | 0 | 1 | $91680.00 | $0.00 | holdings.csv:8 |"), text);
     }
 
     private ReconciliationReport loadSampleAndReconcile() throws Exception {

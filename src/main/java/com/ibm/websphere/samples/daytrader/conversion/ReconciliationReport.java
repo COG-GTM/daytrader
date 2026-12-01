@@ -243,11 +243,12 @@ public final class ReconciliationReport {
             }
         }
         text.append("\nExceptions held out (not breaks):\n\n");
-        text.append("| Account | Security | Code | Positions | Market value | Cash | Source |\n");
-        text.append("|---|---|---|---:|---:|---:|---|\n");
+        text.append("| Account | Security | Code | Accounts | Positions | Market value | Cash | Source |\n");
+        text.append("|---|---|---|---:|---:|---:|---:|---|\n");
         for (HeldOut h : heldOut) {
             ConversionException e = h.getException();
             text.append("| ").append(e.getAccountNumber()).append(" | ").append(e.getSymbol()).append(" | ").append(e.getCode()).append(" | ")
+                    .append(Measure.ACCOUNTS.format(h.getAmount(Measure.ACCOUNTS))).append(" | ")
                     .append(Measure.POSITIONS.format(h.getAmount(Measure.POSITIONS))).append(" | ")
                     .append(Measure.MARKET_VALUE.format(h.getAmount(Measure.MARKET_VALUE))).append(" | ")
                     .append(Measure.CASH.format(h.getAmount(Measure.CASH))).append(" | ").append(e.getSourceLocation()).append(" |\n");
