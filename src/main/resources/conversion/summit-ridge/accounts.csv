@@ -1,0 +1,7 @@
+account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status
+SRA-100101,Margaret Ellison,INDIVIDUAL,SR07,03/14/2011,m.ellison@example.com,"14 Larkspur Ln, Boulder, CO 80302",ACTIVE
+SRA-100102,Ellison Family Trust,TRUST,SR07,06/02/2015,m.ellison@example.com,"14 Larkspur Ln, Boulder, CO 80302",ACTIVE
+SRA-100215,Daniel & Priya Okafor,JOINT,SR03,09/21/2018,okafor.household@example.com,"88 Summit View Dr, Golden, CO 80401",ACTIVE
+SRA-100340,Teresa Huang,IRA,SR03,01/08/2020,thuang@example.com,"2201 Pine St Apt 4B, Denver, CO 80205",ACTIVE
+SRA-100477,Rafael Montoya,ROTH_IRA,SR11,11/30/2021,rmontoya@example.com,"509 Aspen Ct, Fort Collins, CO 80521",ACTIVE
+SRA-100512,Cobalt Creek Partners LLC,CORPORATE,SR11,04/17/2016,treasury@cobaltcreek.example.com,"1 Market Sq Ste 300, Denver, CO 80202",ACTIVE
