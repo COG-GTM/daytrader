@@ -46,7 +46,7 @@ Tests: `SummitRidgeFieldMapTest` (`mvn test`)
 | `symbol` | `HOLDINGEJB.QUOTE_SYMBOL` | Upper-cased; blank symbol is an exception. Set as the transient `quoteID`; the loader attaches the `QUOTEEJB` row |
 | `quantity` | `HOLDINGEJB.QUANTITY` (DOUBLE) | Must be > 0 and exactly representable |
 | `unit_cost` | `HOLDINGEJB.PURCHASEPRICE` (DECIMAL(14,2)) | Copied exactly; blank, zero or less, or more than 2 significant decimals is an exception |
-| `acquired_date` | `HOLDINGEJB.PURCHASEDATE` | Midnight America/New_York |
+| `acquired_date` | `HOLDINGEJB.PURCHASEDATE` | Midnight America/New_York; an unparseable or future date is an exception |
 | `cusip`, `market_price`, `market_value` | not loaded | Carried on the mapped holding for reconciliation (AdviceWorks values positions from `QUOTEEJB`) |
 | `description` | not mapped | Used in exception detail |
 

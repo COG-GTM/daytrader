@@ -244,6 +244,10 @@ public final class SummitRidgeFieldMap {
         if (acquired == null) {
             return;
         }
+        if (acquired.toInstant().isAfter(clock.instant())) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, identifier, "acquired_date '" + row.get("acquired_date") + "' is in the future"));
+            return;
+        }
 
         HoldingDataBean holding = new HoldingDataBean();
         holding.setQuantity(quantityValue);

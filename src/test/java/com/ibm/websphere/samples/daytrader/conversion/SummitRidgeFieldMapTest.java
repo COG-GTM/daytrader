@@ -343,6 +343,16 @@ class SummitRidgeFieldMapTest {
         assertEquals(Arrays.asList("SRA-2  accounts.csv:3"), keys(r.getExceptions(Code.INVALID_FIELD)));
     }
 
+    @Test
+    void futureAcquiredDateIsAnException() throws IOException {
+        SummitRidgeExport export = SummitRidgeExport.read(new StringReader(ONE_ACCOUNT),
+                new StringReader(HOLDINGS_HEADER + "SRA-1,X,ABC,ABC,5,1.00,12/01/2026,,\n" + "SRA-1,X,DEF,DEF,5,1.00,12/02/2026,,\n"),
+                new StringReader(ONE_CASH));
+        ConversionResult r = new SummitRidgeFieldMap(Clock.fixed(ZonedDateTime.of(2026, 12, 1, 9, 0, 0, 0, SummitRidgeFieldMap.SOURCE_ZONE).toInstant(), SummitRidgeFieldMap.SOURCE_ZONE)).map(export);
+        assertEquals(Arrays.asList("SRA-1 DEF holdings.csv:3"), keys(r.getExceptions(Code.INVALID_FIELD)));
+        assertEquals(1, r.getAccount("SRA-1").getHoldings().size());
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }
