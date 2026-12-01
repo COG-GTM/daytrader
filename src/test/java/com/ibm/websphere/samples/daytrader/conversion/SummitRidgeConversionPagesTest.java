@@ -211,6 +211,7 @@ class SummitRidgeConversionPagesTest {
         String after = ClientPortfolioPage.renderAdviceWorks(conn, export, result, report, "SRA-1");
         assertTrue(after.contains("$925.80"), after);
         assertTrue(after.contains("$3,239.80"), after);
+        assertTrue(after.contains("05/03/2016") && after.contains("05/03/2019"), after);
         assertFalse(after.contains("diff bad"), after);
     }
 

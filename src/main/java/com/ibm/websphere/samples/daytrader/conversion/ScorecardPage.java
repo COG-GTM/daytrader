@@ -68,7 +68,7 @@ public final class ScorecardPage {
 
         body.append("<h2>Breaks</h2>\n");
         if (report.getBreaks().isEmpty()) {
-            body.append("<p id=\"breaks\">None: every converted account matches on cash, and every position on lots (quantity and purchase price), cost basis and market value. Purchase dates are not reconciled.</p>\n");
+            body.append("<p id=\"breaks\">None: every converted account matches on cash, and every position on lots (quantity, purchase price and purchase date), cost basis and market value.</p>\n");
         } else {
             body.append("<table id=\"breaks\">\n<thead><tr><th>Measure</th><th>Account</th><th>Security</th><th>Detail</th></tr></thead>\n<tbody>\n");
             for (Break b : report.getBreaks()) {

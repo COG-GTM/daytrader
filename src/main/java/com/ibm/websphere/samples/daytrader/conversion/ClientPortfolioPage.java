@@ -24,7 +24,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Calendar;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -141,7 +145,7 @@ public final class ClientPortfolioPage {
                 int accountId = accounts.getInt(1);
                 BigDecimal balance = accounts.getBigDecimal(4);
                 cash = balance == null ? cash : cash == null ? balance : cash.add(balance);
-                facts.append(fact("Account ID", String.valueOf(accountId))).append(fact("Opened", date(accounts.getTimestamp(2))))
+                facts.append(fact("Account ID", String.valueOf(accountId))).append(fact("Opened", date(accounts.getTimestamp(2, sourceZone()))))
                         .append(fact("Open balance", accounts.getBigDecimal(3) == null ? null : accounts.getBigDecimal(3).toPlainString()));
                 holdingStmt.setInt(1, accountId);
                 ResultSet rs = holdingStmt.executeQuery();
@@ -150,10 +154,12 @@ public final class ClientPortfolioPage {
                     String symbol = rs.getString(2);
                     BigDecimal quantity = BigDecimal.valueOf(rs.getDouble(3));
                     BigDecimal purchasePrice = rs.getBigDecimal(4);
-                    BigDecimal price = prices.price(symbol, quantity, purchasePrice);
+                    Timestamp purchased = rs.getTimestamp(5, sourceZone());
+                    BigDecimal price = prices.price(symbol, quantity, purchasePrice,
+                            purchased == null ? null : purchased.toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toLocalDate().toString());
                     BigDecimal value = price == null ? null : quantity.multiply(price);
                     marketValue = value == null ? marketValue : marketValue.add(value);
-                    holdings.append("<tr><td>").append(rs.getInt(1)).append("</td><td>").append(escape(date(rs.getTimestamp(5)))).append("</td><td>")
+                    holdings.append("<tr><td>").append(rs.getInt(1)).append("</td><td>").append(escape(date(purchased))).append("</td><td>")
                             .append(escape(symbol)).append("</td>").append(num(number(quantity))).append(num(money(purchasePrice)))
                             .append(num(money(purchasePrice == null ? null : quantity.multiply(purchasePrice)))).append(num(money(price))).append(num(money(value)))
                             .append("</tr>\n");
@@ -295,7 +301,7 @@ public final class ClientPortfolioPage {
     }
 
     /**
-     * Source market prices per lot (quantity @ unit cost), as the reconciler values loaded lots: each loaded lot takes the price of a
+     * Source market prices per lot (quantity @ unit cost on acquired date), as the reconciler values loaded lots: each loaded lot takes the price of a
      * distinct source lot it matches, from converted lots (held-out lots only for a symbol nothing converted into); an unmatched lot
      * takes the symbol's price when all its lots share one, otherwise it has no price.
      */
@@ -318,7 +324,7 @@ public final class ClientPortfolioPage {
                     byLot = new LinkedHashMap<String, List<BigDecimal>>();
                     (rowConverted ? converted : heldOut).put(symbol, byLot);
                 }
-                String lot = lot(Html.decimal(row.get("quantity")), Html.decimal(row.get("unit_cost")));
+                String lot = lot(Html.decimal(row.get("quantity")), Html.decimal(row.get("unit_cost")), sourceDate(row.get("acquired_date")));
                 if (!byLot.containsKey(lot)) {
                     byLot.put(lot, new ArrayList<BigDecimal>());
                 }
@@ -326,7 +332,7 @@ public final class ClientPortfolioPage {
             }
         }
 
-        BigDecimal price(String symbol, BigDecimal quantity, BigDecimal unitCost) {
+        BigDecimal price(String symbol, BigDecimal quantity, BigDecimal unitCost, String acquired) {
             Map<String, List<BigDecimal>> source = converted.containsKey(symbol) ? converted.get(symbol) : heldOut.get(symbol);
             if (source == null) {
                 return null;
@@ -339,7 +345,7 @@ public final class ClientPortfolioPage {
                 }
                 unused.put(symbol, remaining);
             }
-            List<BigDecimal> matches = remaining.get(lot(quantity, unitCost));
+            List<BigDecimal> matches = remaining.get(lot(quantity, unitCost, acquired));
             if (matches != null && !matches.isEmpty()) {
                 return matches.remove(0);
             }
@@ -355,8 +361,17 @@ public final class ClientPortfolioPage {
             return shared;
         }
 
-        private static String lot(BigDecimal quantity, BigDecimal unitCost) {
-            return plain(quantity) + " @ " + plain(unitCost);
+        private static String lot(BigDecimal quantity, BigDecimal unitCost, String acquired) {
+            return plain(quantity) + " @ " + plain(unitCost) + " on " + (acquired == null ? "?" : acquired);
+        }
+
+        /** acquired_date as yyyy-MM-dd, or null when it is not a valid MM/dd/yyyy date. */
+        private static String sourceDate(String value) {
+            try {
+                return LocalDate.parse(value, SummitRidgeFieldMap.SOURCE_DATE).toString();
+            } catch (DateTimeParseException e) {
+                return null;
+            }
         }
 
         private static String plain(BigDecimal value) {
@@ -372,12 +387,17 @@ public final class ClientPortfolioPage {
         return heldOut;
     }
 
+    /** The loader writes source dates as Eastern wall-clock time, so they are read back the same way. */
+    private static Calendar sourceZone() {
+        return Calendar.getInstance(TimeZone.getTimeZone(SummitRidgeFieldMap.SOURCE_ZONE));
+    }
+
     private static String date(java.util.Date value) {
         if (value == null) {
             return null;
         }
         SimpleDateFormat format = new SimpleDateFormat("MM/dd/yyyy", Locale.US);
-        format.setTimeZone(TimeZone.getTimeZone("America/New_York"));
+        format.setTimeZone(TimeZone.getTimeZone(SummitRidgeFieldMap.SOURCE_ZONE));
         return format.format(value);
     }
 
