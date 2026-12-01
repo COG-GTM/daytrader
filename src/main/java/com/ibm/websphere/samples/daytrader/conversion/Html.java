@@ -97,19 +97,9 @@ final class Html {
         return format.format(nonNegative);
     }
 
-    private static final int DECIMAL_DIGITS_MAX = 32;
-
     static BigDecimal decimal(String value) {
-        if (value == null || value.isEmpty()) {
-            return null;
-        }
-        try {
-            BigDecimal parsed = new BigDecimal(value);
-            // Same digit limit as the field map and reconciler: larger numbers are exceptions, never totalled.
-            return parsed.scale() > DECIMAL_DIGITS_MAX || parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX ? null : parsed;
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        // The reconciler's own parse, so a number it will not total (blank, invalid, over the digit limit) is never shown or totalled here.
+        return value == null ? null : SummitRidgeReconciler.decimal(value);
     }
 
     static String page(String title, String bodyClass, String css, String body) {

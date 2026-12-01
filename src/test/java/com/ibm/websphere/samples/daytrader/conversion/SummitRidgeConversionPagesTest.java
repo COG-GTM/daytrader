@@ -225,6 +225,7 @@ class SummitRidgeConversionPagesTest {
         String before = ClientPortfolioPage.renderSummitRidge(export, result, "SRA-1");
         assertTrue(before.contains("Held out"), before);
         assertNull(Html.decimal("1e999999999"));
+        assertNull(Html.decimal("1e2147483647"));
         assertEquals(new BigDecimal("4626.648425"), Html.decimal("4626.648425"));
     }
 
