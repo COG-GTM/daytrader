@@ -99,6 +99,7 @@ class ExceptionReportTest {
         assertFalse(rowFor("holdings.csv:8").contains("188.40"), "must not borrow VTI cost from another account");
         assertTrue(rowFor("holdings.csv:10").contains("unit\\_cost 61.4837 has more than 2 decimals"));
         assertFalse(markdown.contains("61.48 "), "must not show a rounded cost");
+        assertTrue(ExceptionReport.operationsMustSupply(Code.COST_BASIS_PRECISION).contains("trailing zeros such as 61.4800 are fine"));
         assertFalse(ExceptionReport.operationsMustSupply(Code.COST_BASIS_PRECISION).contains("total cost"),
                 "the field map reads only per-share unit_cost");
         assertTrue(ExceptionReport.operationsMustSupply(Code.INVALID_QUANTITY).contains("cannot be stored exactly"));

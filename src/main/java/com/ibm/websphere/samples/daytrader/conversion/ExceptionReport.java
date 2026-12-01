@@ -50,7 +50,7 @@ public final class ExceptionReport {
         define(Code.MISSING_COST_BASIS, "Missing purchase price",
                 "Per-share purchase price (unit cost) for the lot from the prior custodian's cost-basis records.");
         define(Code.COST_BASIS_PRECISION, "Sub-cent cost",
-                "The custodian-confirmed per-share purchase price for the lot with at most 2 decimals (the converter reads only unit_cost and will not round it), or a decision on how to carry the lot if its true cost has sub-cent precision.");
+                "The custodian-confirmed per-share purchase price for the lot with no nonzero digits past the cent (trailing zeros such as 61.4800 are fine; the converter reads only unit_cost and will not round it), or a decision on how to carry the lot if its true cost has sub-cent precision.");
         define(Code.MISSING_SYMBOL, "No ticker",
                 "The AdviceWorks symbol to carry this security under (identified by the CUSIP and description in the issue; if the CUSIP is blank too, a custodian identifier for it first), or a decision to hold it outside AdviceWorks.");
         define(Code.INVALID_QUANTITY, "Zero or invalid shares",
