@@ -192,6 +192,13 @@ class ExceptionReportTest {
     void committedReportMatchesGeneratedReport() throws IOException {
         String committed = new String(Files.readAllBytes(Paths.get("docs/conversion/summit-ridge-exceptions.md")), StandardCharsets.UTF_8).replace("\r\n", "\n");
         assertTrue(committed.endsWith(markdown), "regenerate docs/conversion/summit-ridge-exceptions.md with ExceptionReport.main");
+        String preamble = committed.substring(0, committed.length() - markdown.length());
+        assertTrue(preamble.startsWith("# Summit Ridge conversion exceptions for operations\n")
+                && preamble.contains("Regenerate with:")
+                && preamble.contains("com.ibm.websphere.samples.daytrader.conversion.ExceptionReport"),
+                "the report must keep its title and regeneration instructions");
+        assertTrue(preamble.split("\n```", -1).length % 2 == 1,
+                "every code fence before the generated report must be closed");
     }
 
     private static String rowFor(String sourceLocation) {
