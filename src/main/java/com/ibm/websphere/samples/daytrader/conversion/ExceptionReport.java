@@ -124,7 +124,7 @@ public final class ExceptionReport {
                     .append(entry.getValue()).append(" |\n");
         }
 
-        md.append("\n| # | Exception | Account | Security | Source | Issue | Operations must supply |\n|---|---|---|---|---|---|---|\n");
+        md.append("\n| # | Exception | Account | Security or cash type | Source | Issue | Operations must supply |\n|---|---|---|---|---|---|---|\n");
         int n = 1;
         for (ConversionException exception : exceptions) {
             md.append("| ").append(n++)

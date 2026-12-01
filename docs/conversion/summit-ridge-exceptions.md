@@ -17,7 +17,7 @@ The Summit Ridge -> AdviceWorks field map raised 7 exceptions. None of them has 
 | Zero or invalid shares (`INVALID_QUANTITY`) | 1 |
 | Orphan account (`ORPHAN_RECORD`) | 1 |
 
-| # | Exception | Account | Security | Source | Issue | Operations must supply |
+| # | Exception | Account | Security or cash type | Source | Issue | Operations must supply |
 |---|---|---|---|---|---|---|
 | 1 | Missing purchase price | SRA-100215 | VTI | `holdings.csv:8` | unit\_cost is blank; cost basis must come from operations | Per-share purchase price (unit cost) for the lot from the prior custodian's cost-basis records. |
 | 2 | Missing purchase price | SRA-100340 | BRK.B | `holdings.csv:11` | unit\_cost is blank; cost basis must come from operations | Per-share purchase price (unit cost) for the lot from the prior custodian's cost-basis records. |
