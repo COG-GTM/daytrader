@@ -17,11 +17,13 @@ package com.ibm.websphere.samples.daytrader.conversion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -305,6 +307,17 @@ class SummitRidgeReconcilerTest {
         String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
         String text = loadAndReconcile(accounts, holdings, cash).toString();
         assertTrue(text.contains("| SRA-1 | AA\\|PL | MISSING_COST_BASIS |"), text);
+    }
+
+    @Test
+    void breaksShowControlCharactersFromLoadedSymbolsAsQuestionMarks() {
+        Break b = new Break(Measure.POSITIONS, "SRA-1", "AAPL\u001b[2K\rRECONCILED", "loaded but not a converted position (1 HOLDINGEJB rows)");
+        assertEquals("POSITIONS SRA-1 AAPL?[2K?RECONCILED: loaded but not a converted position (1 HOLDINGEJB rows)", b.toString());
+    }
+
+    @Test
+    void databasePathCannotCarryDerbyAttributes() {
+        assertThrows(IllegalArgumentException.class, () -> TestDatabase.open(Paths.get("target/db;restoreFrom=/tmp/other")));
     }
 
     @Test

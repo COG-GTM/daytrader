@@ -146,7 +146,7 @@ public final class ReconciliationReport {
 
         @Override
         public String toString() {
-            return measure + " " + accountNumber + (identifier.isEmpty() ? "" : " " + identifier) + ": " + detail;
+            return printable(measure + " " + accountNumber + (identifier.isEmpty() ? "" : " " + identifier) + ": " + detail);
         }
     }
 
@@ -258,6 +258,11 @@ public final class ReconciliationReport {
 
     /** Export values can hold pipes or line breaks; escape them so each exception stays one Markdown row. */
     private static String cell(String value) {
-        return value == null ? "" : value.replace("|", "\\|").replaceAll("[\r\n]+", " ");
+        return value == null ? "" : printable(value.replace("|", "\\|").replaceAll("[\r\n]+", " "));
+    }
+
+    /** Loaded or exported values can hold terminal control characters; show them as '?' so they cannot rewrite the report. */
+    private static String printable(String value) {
+        return value.replaceAll("\\p{Cntrl}", "?");
     }
 }
