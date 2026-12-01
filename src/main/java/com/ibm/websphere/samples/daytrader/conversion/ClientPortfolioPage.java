@@ -28,7 +28,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 
 import com.ibm.websphere.samples.daytrader.conversion.ReconciliationReport.Break;
@@ -54,6 +56,7 @@ public final class ClientPortfolioPage {
             return null;
         }
         Map<String, ConversionException> heldOut = heldOutByLocation(result);
+        boolean accountHeldOut = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions()).contains(accountNumber);
         StringBuilder body = new StringBuilder();
         body.append("<header class=\"sra\"><div class=\"brand\">Summit Ridge Advisors</div><div>Client Holdings Statement</div></header>\n<main>\n");
         body.append(demoBanner()).append(nav(accountNumber, "summit-ridge"));
@@ -75,11 +78,13 @@ public final class ClientPortfolioPage {
             BigDecimal value = Html.decimal(row.get("market_value"));
             marketValue = value == null ? marketValue : marketValue.add(value);
             ConversionException exception = heldOut.get(row.location());
-            body.append("<tr").append(exception == null ? "" : " class=\"held-out\"").append("><td>").append(escape(row.get("cusip"))).append("</td><td>")
+            boolean rowHeldOut = exception != null || accountHeldOut;
+            body.append("<tr").append(rowHeldOut ? " class=\"held-out\"" : "").append("><td>").append(escape(row.get("cusip"))).append("</td><td>")
                     .append(escape(row.get("symbol"))).append("</td><td>").append(escape(row.get("description"))).append("</td>").append(num(number(quantity)))
                     .append(num(money(unitCost))).append(num(money(quantity == null || unitCost == null ? null : quantity.multiply(unitCost)))).append("<td>")
                     .append(escape(row.get("acquired_date"))).append("</td>").append(num(money(Html.decimal(row.get("market_price"))))).append(num(money(value)))
-                    .append("<td>").append(exception == null ? "Converts" : "Held out: <code>" + exception.getCode() + "</code>").append("</td></tr>\n");
+                    .append("<td>").append(exception != null ? "Held out: <code>" + exception.getCode() + "</code>" : accountHeldOut ? "Held out with the account" : "Converts")
+                    .append("</td></tr>\n");
         }
         body.append("</tbody>\n</table>\n");
 
@@ -107,7 +112,7 @@ public final class ClientPortfolioPage {
             throws SQLException {
         Row source = sourceAccount(export, accountNumber);
         String[] profile = readProfile(conn, accountNumber);
-        if (source == null && profile == null) {
+        if (source == null) {
             return null;
         }
         StringBuilder body = new StringBuilder();
@@ -115,11 +120,12 @@ public final class ClientPortfolioPage {
         body.append(demoBanner()).append(nav(accountNumber, "adviceworks"));
         if (profile == null) {
             body.append("<h1 id=\"client-name\">").append(escape(source.get("registration_name"))).append("</h1>\n")
-                    .append("<p id=\"not-loaded\">This client is not in AdviceWorks yet.</p>\n</main>\n");
+                    .append("<p id=\"not-loaded\">This client has no profile in AdviceWorks.</p>\n").append(heldOutSection(result, accountNumber))
+                    .append(breaksSection(report, accountNumber)).append("</main>\n");
             return Html.page("AdviceWorks - " + accountNumber, "adviceworks", AW_CSS, body.toString());
         }
 
-        Map<String, BigDecimal> prices = sourcePrices(export, accountNumber);
+        Map<String, BigDecimal> prices = sourcePrices(export, result, accountNumber);
         PreparedStatement accountStmt = conn.prepareStatement("select accountid, creationdate, openbalance, balance from accountejb where profile_userid = ? order by accountid");
         PreparedStatement holdingStmt = conn.prepareStatement(
                 "select holdingid, quote_symbol, quantity, purchaseprice, purchasedate from holdingejb where account_accountid = ? order by holdingid");
@@ -170,46 +176,53 @@ public final class ClientPortfolioPage {
         body.append("<h2>Cash</h2>\n<table id=\"cash\"><tbody><tr><td>Account balance</td>").append(num(money(cash))).append("</tr></tbody></table>\n");
         body.append(totals(marketValue, cash == null ? BigDecimal.ZERO : cash));
 
-        List<ConversionException> heldOut = new ArrayList<ConversionException>();
-        for (ConversionException e : result.getExceptions()) {
-            if (accountNumber.equals(e.getAccountNumber())) {
-                heldOut.add(e);
-            }
-        }
-        body.append("<h2>Not converted: with operations</h2>\n");
-        if (heldOut.isEmpty()) {
-            body.append("<p id=\"held-out\">Nothing held out for this client.</p>\n");
-        } else {
-            body.append("<p class=\"muted\">Held out of the load and filed for operations (<a href=\"").append(ScorecardPage.OPERATIONS_TICKET_URL)
-                    .append("\">COG-1634</a>); not filled in.</p>\n<table id=\"held-out\">\n<thead><tr><th>Security</th><th>Exception</th><th>Detail</th></tr></thead>\n<tbody>\n");
-            for (ConversionException e : heldOut) {
-                body.append("<tr><td>").append(escape(e.getSymbol())).append("</td><td><code>").append(e.getCode()).append("</code></td><td>")
-                        .append(escape(e.getDetail())).append("</td></tr>\n");
-            }
-            body.append("</tbody>\n</table>\n");
-        }
+        body.append(heldOutSection(result, accountNumber));
 
         body.append(clientCheck(export, result, accountNumber, positions, marketValue, cash, report));
         body.append("</main>\n");
         return Html.page("AdviceWorks - " + accountNumber, "adviceworks", AW_CSS, body.toString());
     }
 
+    private static String heldOutSection(ConversionResult result, String accountNumber) {
+        StringBuilder out = new StringBuilder();
+        List<ConversionException> heldOut = new ArrayList<ConversionException>();
+        for (ConversionException e : result.getExceptions()) {
+            if (accountNumber.equals(e.getAccountNumber())) {
+                heldOut.add(e);
+            }
+        }
+        out.append("<h2>Not converted: with operations</h2>\n");
+        if (heldOut.isEmpty()) {
+            out.append("<p id=\"held-out\">Nothing held out for this client.</p>\n");
+        } else {
+            out.append("<p class=\"muted\">Held out of the load and filed for operations (<a href=\"").append(ScorecardPage.OPERATIONS_TICKET_URL)
+                    .append("\">COG-1634</a>); not filled in.</p>\n<table id=\"held-out\">\n<thead><tr><th>Security</th><th>Exception</th><th>Detail</th></tr></thead>\n<tbody>\n");
+            for (ConversionException e : heldOut) {
+                out.append("<tr><td>").append(escape(e.getSymbol())).append("</td><td><code>").append(e.getCode()).append("</code></td><td>")
+                        .append(escape(e.getDetail())).append("</td></tr>\n");
+            }
+            out.append("</tbody>\n</table>\n");
+        }
+        return out.toString();
+    }
+
     /** This client's converted Summit Ridge totals against what AdviceWorks holds, plus any reconciliation breaks. */
     private static String clientCheck(SummitRidgeExport export, ConversionResult result, String accountNumber, int positions, BigDecimal marketValue, BigDecimal cash,
             ReconciliationReport report) {
         Map<String, ConversionException> heldOut = heldOutByLocation(result);
+        boolean accountHeldOut = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions()).contains(accountNumber);
         int sourcePositions = 0;
         BigDecimal sourceValue = BigDecimal.ZERO;
         BigDecimal sourceCash = BigDecimal.ZERO;
         for (Row row : export.getHoldings()) {
-            if (accountNumber.equals(row.get("account_number")) && !heldOut.containsKey(row.location())) {
+            if (accountNumber.equals(row.get("account_number")) && !accountHeldOut && !heldOut.containsKey(row.location())) {
                 sourcePositions++;
                 BigDecimal value = Html.decimal(row.get("market_value"));
                 sourceValue = value == null ? sourceValue : sourceValue.add(value);
             }
         }
         for (Row row : export.getCash()) {
-            if (accountNumber.equals(row.get("account_number")) && !heldOut.containsKey(row.location())) {
+            if (accountNumber.equals(row.get("account_number")) && !accountHeldOut && !heldOut.containsKey(row.location())) {
                 BigDecimal amount = Html.decimal(row.get("amount"));
                 sourceCash = amount == null ? sourceCash : sourceCash.add(amount);
             }
@@ -221,6 +234,12 @@ public final class ClientPortfolioPage {
         out.append(checkRow(ReconciliationReport.Measure.MARKET_VALUE, sourceValue, marketValue));
         out.append(checkRow(ReconciliationReport.Measure.CASH, sourceCash, loadedCash));
         out.append("</tbody>\n</table>\n");
+        out.append(breaksSection(report, accountNumber));
+        return out.toString();
+    }
+
+    private static String breaksSection(ReconciliationReport report, String accountNumber) {
+        StringBuilder out = new StringBuilder();
         List<Break> breaks = new ArrayList<Break>();
         for (Break b : report.getBreaks()) {
             if (accountNumber.equals(b.getAccountNumber())) {
@@ -275,13 +294,24 @@ public final class ClientPortfolioPage {
         }
     }
 
-    private static Map<String, BigDecimal> sourcePrices(SummitRidgeExport export, String accountNumber) {
+    /** Price per symbol from this client's converted lots; a held-out lot only prices a symbol nothing converted into (as the reconciler does). */
+    private static Map<String, BigDecimal> sourcePrices(SummitRidgeExport export, ConversionResult result, String accountNumber) {
+        Map<String, ConversionException> heldOut = heldOutByLocation(result);
+        boolean accountHeldOut = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions()).contains(accountNumber);
         Map<String, BigDecimal> prices = new LinkedHashMap<String, BigDecimal>();
+        Set<String> converted = new java.util.HashSet<String>();
         for (Row row : export.getHoldings()) {
-            String symbol = row.get("symbol").toUpperCase();
+            String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
             BigDecimal price = Html.decimal(row.get("market_price"));
-            if (accountNumber.equals(row.get("account_number")) && price != null && !symbol.isEmpty() && !prices.containsKey(symbol)) {
+            if (!accountNumber.equals(row.get("account_number")) || price == null || symbol.isEmpty()) {
+                continue;
+            }
+            boolean rowConverted = !accountHeldOut && !heldOut.containsKey(row.location());
+            if (rowConverted ? !converted.contains(symbol) : !prices.containsKey(symbol)) {
                 prices.put(symbol, price);
+                if (rowConverted) {
+                    converted.add(symbol);
+                }
             }
         }
         return prices;
@@ -299,7 +329,7 @@ public final class ClientPortfolioPage {
         if (value == null) {
             return null;
         }
-        SimpleDateFormat format = new SimpleDateFormat("MM/dd/yyyy");
+        SimpleDateFormat format = new SimpleDateFormat("MM/dd/yyyy", Locale.US);
         format.setTimeZone(TimeZone.getTimeZone("America/New_York"));
         return format.format(value);
     }

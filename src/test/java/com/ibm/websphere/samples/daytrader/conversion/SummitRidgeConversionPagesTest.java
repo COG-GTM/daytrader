@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -135,7 +136,7 @@ class SummitRidgeConversionPagesTest {
     @Test
     void adviceWorksViewBeforeLoadingSaysTheClientIsNotThereYet() throws Exception {
         String html = ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-100215");
-        assertTrue(html.contains("not in AdviceWorks yet"), html);
+        assertTrue(html.contains("no profile in AdviceWorks"), html);
     }
 
     @Test
@@ -161,6 +162,44 @@ class SummitRidgeConversionPagesTest {
         assertEquals("-3", Html.difference(Measure.POSITIONS, new BigDecimal("-3")));
         assertEquals("&mdash;", Html.money(null));
     }
+
+    @Test
+    void accountLevelHoldOutsAreNotShownAsConverted() throws Exception {
+        export = SummitRidgeExport.read(new StringReader(ACCOUNTS + "SRA-1,Ann Lee,INDIVIDUAL,SR07,03/14/2011,a@example.com,\"1 A St, Boulder, CO 80302\",ACTIVE\n"
+                + "SRA-2,Bo Park,INDIVIDUAL,SR07,03/14/2011,b@example.com,\"2 B St, Boulder, CO 80302\",ACTIVE\n"),
+                new StringReader(HOLDINGS + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n"
+                        + "SRA-2,594918104,MSFT,MICROSOFT CORP,80,141.22,02/11/2019,428.15,34252.00\n"),
+                new StringReader(CASH + "SRA-1,CORE,100.00,11/27/2026\nSRA-2,CORE,fifty,11/27/2026\n"));
+        result = new SummitRidgeFieldMap().map(export);
+        new SummitRidgeLoader().load(conn, result);
+
+        String before = ClientPortfolioPage.renderSummitRidge(export, result, "SRA-2");
+        assertTrue(before.contains("Held out with the account"), before);
+        assertFalse(before.contains("<td>Converts</td>"), before);
+        String after = ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-2");
+        assertTrue(after.contains("no profile in AdviceWorks"), after);
+        assertTrue(after.contains("id=\"held-out\""), "held-out reasons still shown: " + after);
+    }
+
+    @Test
+    void convertedLotsPriceTheAdviceWorksViewLikeTheReconciler() throws Exception {
+        export = SummitRidgeExport.read(new StringReader(ACCOUNTS + "SRA-1,Ann Lee,INDIVIDUAL,SR07,03/14/2011,a@example.com,\"1 A St, Boulder, CO 80302\",ACTIVE\n"),
+                new StringReader(HOLDINGS + "SRA-1,037833100,AAPL,APPLE INC,5,,05/03/2016,200.00,1000.00\n"
+                        + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n"),
+                new StringReader(CASH + "SRA-1,CORE,100.00,11/27/2026\n"));
+        result = new SummitRidgeFieldMap().map(export);
+        new SummitRidgeLoader().load(conn, result);
+        ReconciliationReport report = reconcile();
+        assertTrue(report.isReconciled(), report.toString());
+
+        String after = ClientPortfolioPage.renderAdviceWorks(conn, export, result, report, "SRA-1");
+        assertTrue(after.contains("$2,314.00"), after);
+        assertFalse(after.contains("diff bad"), after);
+    }
+
+    private static final String ACCOUNTS = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n";
+    private static final String HOLDINGS = "account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n";
+    private static final String CASH = "account_number,cash_type,amount,as_of_date\n";
 
     private ReconciliationReport reconcile() throws SQLException {
         return new SummitRidgeReconciler().reconcile(conn, export, result);
