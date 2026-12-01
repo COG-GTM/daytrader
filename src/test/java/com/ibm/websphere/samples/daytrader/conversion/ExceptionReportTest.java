@@ -114,7 +114,7 @@ class ExceptionReportTest {
         assertTrue(md.indexOf("`cash.csv:3`") < md.indexOf("`cash.csv:4`"), "ACCOUNT_NOT_CONVERTED groups before INVALID_FIELD");
         assertTrue(md.contains("| Account not converted (`ACCOUNT_NOT_CONVERTED`) | 1 |"), md);
         assertTrue(ExceptionReport.operationsMustSupply(Code.ACCOUNT_NOT_CONVERTED).contains("not validated"));
-        assertTrue(md.contains("resolve its account's accounts.csv exception first"), md);
+        assertTrue(md.contains("First resolve its account's accounts.csv exception"), md);
         assertTrue(md.contains("will not be truncated"), md);
         String invalidField = ExceptionReport.operationsMustSupply(Code.INVALID_FIELD);
         assertTrue(invalidField.contains("name or address") && invalidField.contains("valid email")
