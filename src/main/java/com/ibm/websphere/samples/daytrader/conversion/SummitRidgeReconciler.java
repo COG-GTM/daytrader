@@ -256,21 +256,18 @@ public final class SummitRidgeReconciler {
     }
 
     /** Compared in Java: SQL '=' ignores trailing spaces, so a padded account ID would still look linked. */
-    /** Profiles with no account, limited to {@code scope} when it is not null. */
-    private static List<String> profilesWithoutAccount(Statement stmt, Set<String> scope) throws SQLException {
+    private static List<String> profilesWithoutAccount(Statement stmt) throws SQLException {
         Set<String> owners = new HashSet<String>();
         // accountid keeps Derby off the ACCOUNT_USERID index, which can hold the unpadded key.
         ResultSet rs = stmt.executeQuery("select accountid, profile_userid from accountejb");
         while (rs.next()) {
-            if (scope == null || scope.contains(rs.getString(2))) {
-                owners.add(rs.getString(2));
-            }
+            owners.add(rs.getString(2));
         }
         rs.close();
         List<String> orphans = new ArrayList<String>();
         rs = stmt.executeQuery("select userid from accountprofileejb order by userid");
         while (rs.next()) {
-            if ((scope == null || scope.contains(rs.getString(1))) && !owners.contains(rs.getString(1))) {
+            if (!owners.contains(rs.getString(1))) {
                 orphans.add(rs.getString(1));
             }
         }
@@ -278,14 +275,36 @@ public final class SummitRidgeReconciler {
         return orphans;
     }
 
+    /** Looks up each export account by key, so rows of unrelated accounts are neither read nor waited on. */
     private static void addProfilesWithoutAccount(Connection conn, Set<String> accountNumbers, List<Break> breaks) throws SQLException {
-        Statement stmt = conn.createStatement();
+        PreparedStatement profileStmt = conn.prepareStatement("select userid from accountprofileejb where userid = ?");
+        // accountid keeps Derby off the ACCOUNT_USERID index, which can hold the unpadded key.
+        PreparedStatement accountStmt = conn.prepareStatement("select accountid, profile_userid from accountejb where profile_userid = ?");
         try {
-            for (String userId : profilesWithoutAccount(stmt, accountNumbers)) {
-                breaks.add(new Break(Measure.ACCOUNTS, userId, "", "ACCOUNTPROFILEEJB row has no account"));
+            for (String accountNumber : accountNumbers) {
+                if (hasExactRow(profileStmt, accountNumber) && !hasExactRow(accountStmt, accountNumber)) {
+                    breaks.add(new Break(Measure.ACCOUNTS, accountNumber, "", "ACCOUNTPROFILEEJB row has no account"));
+                }
             }
         } finally {
-            stmt.close();
+            profileStmt.close();
+            accountStmt.close();
+        }
+    }
+
+    /** SQL '=' ignores trailing spaces, so the ID in the last column is compared exactly. */
+    private static boolean hasExactRow(PreparedStatement stmt, String id) throws SQLException {
+        stmt.setString(1, id);
+        ResultSet rs = stmt.executeQuery();
+        try {
+            while (rs.next()) {
+                if (id.equals(rs.getString(rs.getMetaData().getColumnCount()))) {
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            rs.close();
         }
     }
 
@@ -310,7 +329,7 @@ public final class SummitRidgeReconciler {
                 }
             }
             rs.close();
-            for (String userId : profilesWithoutAccount(stmt, null)) {
+            for (String userId : profilesWithoutAccount(stmt)) {
                 breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(userId), "", "ACCOUNTPROFILEEJB row has no account"));
             }
             rs = stmt.executeQuery("select h.holdingid, h.account_accountid, h.quote_symbol from holdingejb h "
