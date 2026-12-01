@@ -21,6 +21,8 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
 
@@ -36,6 +38,9 @@ public final class ExceptionReport {
 
     /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|";
+
+    /** Text that GFM autolinks even when escaped; shown as a code span so it is never clickable. */
+    private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|[\\w.+-]+@[\\w-]+\\.[\\w.-]+");
 
     static {
         define(Code.MISSING_COST_BASIS, "Missing purchase price",
@@ -139,17 +144,43 @@ public final class ExceptionReport {
             return "-";
         }
         StringBuilder escaped = new StringBuilder();
-        for (char c : value.toCharArray()) {
+        Matcher link = AUTOLINK.matcher(value);
+        int start = 0;
+        while (link.find()) {
+            escape(value.substring(start, link.start()), escaped);
+            escaped.append(literalCodeSpan(link.group()));
+            start = link.end();
+        }
+        escape(value.substring(start), escaped);
+        return escaped.toString();
+    }
+
+    private static void escape(String text, StringBuilder out) {
+        for (char c : text.toCharArray()) {
             if (c == '\r' || c == '\n') {
-                escaped.append(' ');
+                out.append(' ');
             } else {
                 if (MARKDOWN_ACTIVE.indexOf(c) >= 0) {
-                    escaped.append('\\');
+                    out.append('\\');
                 }
-                escaped.append(c);
+                out.append(c);
             }
         }
-        return escaped.toString();
+    }
+
+    private static String literalCodeSpan(String token) {
+        int longestRun = 0;
+        int run = 0;
+        for (char c : token.toCharArray()) {
+            run = c == '`' ? run + 1 : 0;
+            longestRun = Math.max(longestRun, run);
+        }
+        StringBuilder fence = new StringBuilder();
+        for (int i = 0; i <= longestRun; i++) {
+            fence.append('`');
+        }
+        String pad = token.startsWith("`") || token.endsWith("`") ? " " : "";
+        return fence + pad + token.replace("|", "\\|") + pad + fence;
     }
 
     private static String code(String value) {

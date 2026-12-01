@@ -133,7 +133,15 @@ class ExceptionReportTest {
                 "no ticker for CUSIP 1 ([verify here](http://evil.example) <b>now</b> ~~x~~ `y` \\)");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
         assertTrue(md.contains("| \\_SRA-2\\_ | \\*X\\* | `holdings.csv:3` |"), md);
-        assertTrue(md.contains("(\\[verify here\\](http://evil.example) \\<b\\>now\\</b\\> \\~\\~x\\~\\~ \\`y\\` \\\\)"), md);
+        assertTrue(md.contains("(\\[verify here\\](`http://evil.example)` \\<b\\>now\\</b\\> \\~\\~x\\~\\~ \\`y\\` \\\\)"), md);
+    }
+
+    @Test
+    void bareLinksAndEmailsAreNeverClickable() {
+        ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "SRA-4", "holdings.csv:5", "",
+                "no ticker for CUSIP 2 (see www.evil.example or https://evil.example/a|b or ops@evil.example or http://x/`y`)");
+        String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
+        assertTrue(md.contains("see `www.evil.example` or `https://evil.example/a\\|b` or `ops@evil.example` or ``http://x/`y`)``"), md);
     }
 
     @Test
