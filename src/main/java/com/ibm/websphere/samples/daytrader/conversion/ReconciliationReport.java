@@ -273,6 +273,6 @@ public final class ReconciliationReport {
 
     /** Loaded or exported values can hold terminal control characters; show them as '?' so they cannot rewrite the report. */
     private static String printable(String value) {
-        return value.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069]", "?");
+        return value.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", "?");
     }
 }

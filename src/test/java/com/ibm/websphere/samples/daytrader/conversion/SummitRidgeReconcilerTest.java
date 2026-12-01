@@ -435,8 +435,8 @@ class SummitRidgeReconcilerTest {
 
     @Test
     void unicodeControlCharactersAreShownAsQuestionMarks() {
-        Break b = new Break(Measure.ACCOUNTS, "uid\u009b2J\u202e\u2028x", "", "detail");
-        assertEquals("ACCOUNTS uid?2J??x: detail", b.toString());
+        Break b = new Break(Measure.ACCOUNTS, "uid\u009b2J\u202e\u2028x\u200b", "", "detail");
+        assertEquals("ACCOUNTS uid?2J??x?: detail", b.toString());
         assertThrows(IllegalArgumentException.class, () -> TestDatabase.checkPath("target/db\u009b2J"));
         TestDatabase.checkPath("target/caf\u200de-db");
     }
