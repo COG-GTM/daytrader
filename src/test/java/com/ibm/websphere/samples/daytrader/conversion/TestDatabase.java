@@ -42,6 +42,9 @@ final class TestDatabase {
     }
 
     static Connection onDisk(Path directory) throws SQLException, IOException {
+        if (directory.toString().indexOf(';') >= 0) {
+            throw new IllegalArgumentException("Test database path must not contain ';' (Derby reads it as a URL attribute): " + directory);
+        }
         Connection conn = DriverManager.getConnection("jdbc:derby:" + directory.toAbsolutePath() + ";create=true");
         createSchema(conn);
         return conn;
