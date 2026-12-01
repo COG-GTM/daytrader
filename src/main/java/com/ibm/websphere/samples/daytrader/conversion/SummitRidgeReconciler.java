@@ -24,6 +24,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 import com.ibm.websphere.samples.daytrader.conversion.ReconciliationReport.Break;
 import com.ibm.websphere.samples.daytrader.conversion.ReconciliationReport.HeldOut;
@@ -282,7 +284,8 @@ public final class SummitRidgeReconciler {
                 }
                 BigDecimal quantity = BigDecimal.valueOf(rs.getDouble(2));
                 BigDecimal purchasePrice = rs.getBigDecimal(3);
-                Timestamp purchased = rs.getTimestamp(4);
+                // The loader writes source dates as Eastern wall-clock time.
+                Timestamp purchased = rs.getTimestamp(4, Calendar.getInstance(TimeZone.getTimeZone(SummitRidgeFieldMap.SOURCE_ZONE)));
                 position.add(quantity, purchasePrice, purchased == null ? null : purchased.toInstant().atZone(SummitRidgeFieldMap.SOURCE_ZONE).toLocalDate().toString());
             }
         } finally {
