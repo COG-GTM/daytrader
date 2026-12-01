@@ -54,7 +54,7 @@ public final class ExceptionReport {
         define(Code.MISSING_SYMBOL, "No ticker",
                 "The AdviceWorks symbol to carry this security under (identified by the CUSIP and description in the issue; if the CUSIP is blank too, a custodian identifier for it first), or a decision to hold it outside AdviceWorks.");
         define(Code.INVALID_QUANTITY, "Zero or invalid shares",
-                "Custodian-confirmed share quantity written with at most 32 digits before and 32 after the decimal point (trailing zeros count), or confirmation the position is closed and should not convert; if the confirmed quantity cannot be stored exactly, a decision on how to carry the position (the converter will not round it).");
+                "Custodian-confirmed share quantity written with at most 32 digits before and 32 after the decimal point (trailing zeros count), or confirmation the position is closed and should not convert; for an open short, a decision on how to carry it outside AdviceWorks (the converter loads only positive quantities); if the confirmed quantity cannot be stored exactly, a decision on how to carry the position (the converter will not round it).");
         define(Code.ORPHAN_RECORD, "Orphan account",
                 "The account record for this account number, the correct account number if it was mis-keyed, or confirmation the account is closed and the record should be dropped.");
         define(Code.ACCOUNT_NOT_CONVERTED, "Account not converted",

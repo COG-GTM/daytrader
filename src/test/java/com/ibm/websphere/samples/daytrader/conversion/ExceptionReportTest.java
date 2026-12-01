@@ -103,6 +103,7 @@ class ExceptionReportTest {
                 "the field map reads only per-share unit_cost");
         assertTrue(ExceptionReport.operationsMustSupply(Code.INVALID_QUANTITY).contains("cannot be stored exactly"));
         assertTrue(ExceptionReport.operationsMustSupply(Code.INVALID_QUANTITY).contains("trailing zeros count"));
+        assertTrue(ExceptionReport.operationsMustSupply(Code.INVALID_QUANTITY).contains("for an open short"));
     }
 
     @Test
