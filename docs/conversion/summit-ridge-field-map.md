@@ -47,7 +47,7 @@ Tests: `SummitRidgeFieldMapTest` (`mvn test`)
 | `quantity` | `HOLDINGEJB.QUANTITY` (DOUBLE) | Must be > 0 and exactly representable |
 | `unit_cost` | `HOLDINGEJB.PURCHASEPRICE` (DECIMAL(14,2)) | Copied exactly; blank, zero or less, or more than 2 significant decimals is an exception |
 | `acquired_date` | `HOLDINGEJB.PURCHASEDATE` | Midnight America/New_York; an unparseable or future date is an exception |
-| `cusip`, `market_price`, `market_value` | not loaded | Carried on the mapped holding for reconciliation (AdviceWorks values positions from `QUOTEEJB`) |
+| `cusip`, `market_price`, `market_value` | not loaded | Carried on the mapped holding for reconciliation (AdviceWorks values positions from `QUOTEEJB`); blank stays null, a non-numeric price or value is an exception |
 | `description` | not mapped | Used in exception detail |
 
 ## Exceptions
@@ -61,7 +61,7 @@ Tests: `SummitRidgeFieldMapTest` (`mvn test`)
 | `ORPHAN_RECORD` | Holding or cash line for an account not in `accounts.csv` |
 | `ACCOUNT_NOT_CONVERTED` | Holding or cash line whose account is in `accounts.csv` but was rejected |
 | `MISSING_CASH` | Account has no cash line; balance left unset (a rejected cash line also leaves it unset) |
-| `INVALID_FIELD` | Required field blank or unparseable (including impossible dates and malformed emails), text longer than its 250-character column, unit cost of zero or less, cash with fractional cents, or money beyond DECIMAL(14,2) |
+| `INVALID_FIELD` | Required field blank or unparseable (including impossible dates and malformed emails), text longer than its 250-character column, a non-numeric market price or value, unit cost of zero or less, cash with fractional cents, or money beyond DECIMAL(14,2) |
 | `DUPLICATE_ACCOUNT` | Account number repeated in `accounts.csv` |
 
 ## Sample export result

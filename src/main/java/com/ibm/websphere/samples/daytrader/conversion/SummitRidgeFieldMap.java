@@ -261,6 +261,12 @@ public final class SummitRidgeFieldMap {
             return;
         }
 
+        BigDecimal marketPrice = optionalDecimal(row, "market_price", exceptions, identifier);
+        BigDecimal marketValue = optionalDecimal(row, "market_value", exceptions, identifier);
+        if ((marketPrice == null && !row.get("market_price").isEmpty()) || (marketValue == null && !row.get("market_value").isEmpty())) {
+            return;
+        }
+
         HoldingDataBean holding = new HoldingDataBean();
         holding.setQuantity(quantityValue);
         holding.setPurchasePrice(unitCost);
@@ -268,7 +274,7 @@ public final class SummitRidgeFieldMap {
         holding.setQuoteID(symbol);
         holding.setAccount(account.getAccount());
 
-        account.addHolding(new MappedHolding(row.location(), cusip, holding, optionalDecimal(row.get("market_price")), optionalDecimal(row.get("market_value"))));
+        account.addHolding(new MappedHolding(row.location(), cusip, holding, marketPrice, marketValue));
     }
 
 
@@ -316,12 +322,8 @@ public final class SummitRidgeFieldMap {
         }
     }
 
-    private static BigDecimal optionalDecimal(String value) {
-        try {
-            return value.isEmpty() ? null : new BigDecimal(value);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+    private static BigDecimal optionalDecimal(Row row, String column, List<ConversionException> exceptions, String identifier) {
+        return row.get(column).isEmpty() ? null : parseDecimal(row, column, exceptions, identifier, Code.INVALID_FIELD);
     }
 
     private static String emptyToNull(String value) {
