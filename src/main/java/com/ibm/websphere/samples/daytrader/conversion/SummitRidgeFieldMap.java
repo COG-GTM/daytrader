@@ -156,7 +156,7 @@ public final class SummitRidgeFieldMap {
             return;
         }
         double quantityValue = quantity.doubleValue();
-        if (new BigDecimal(Double.toString(quantityValue)).compareTo(quantity) != 0) {
+        if (Double.isInfinite(quantityValue) || new BigDecimal(Double.toString(quantityValue)).compareTo(quantity) != 0) {
             exceptions.add(exception(Code.INVALID_QUANTITY, row, identifier, "quantity " + quantity.toPlainString() + " cannot be stored exactly"));
             return;
         }
