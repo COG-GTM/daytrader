@@ -139,7 +139,7 @@ public final class SummitRidgeExport {
                         quoted = false;
                         closed = true;
                     } else {
-                        if (ch == '\n') {
+                        if (ch == '\n' || (ch == '\r' && (pos >= length || text.charAt(pos) != '\n'))) {
                             line++;
                         }
                         current.append(ch);

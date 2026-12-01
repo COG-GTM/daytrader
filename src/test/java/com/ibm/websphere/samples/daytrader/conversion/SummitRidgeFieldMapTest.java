@@ -300,6 +300,13 @@ class SummitRidgeFieldMapTest {
         assertEquals(4, rows.get(1).getLine());
     }
 
+    @Test
+    void lineNumbersCountCarriageReturnsInsideQuotes() throws IOException {
+        List<SummitRidgeExport.Row> rows = SummitRidgeExport.readCsv("x.csv", new StringReader("a,b\r\"1\r2\",3\r4,5\r"));
+        assertEquals("1\r2", rows.get(0).get("a"));
+        assertEquals(4, rows.get(1).getLine());
+    }
+
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {
         return new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings), new StringReader(cash)));
     }
