@@ -229,6 +229,17 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void heldOutLotDoesNotPriceTheConvertedLot() throws Exception {
+        String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,5,,05/03/2016,230.00,1150.00\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n";
+        String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
+        assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.MARKET_VALUE, "3464.00", "1150.00", "2314.00", "2314.00");
+    }
+
+    @Test
     void accountWithNoCashLineReconcilesWithNullBalance() throws Exception {
         String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
         ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, CASH_HEADER);

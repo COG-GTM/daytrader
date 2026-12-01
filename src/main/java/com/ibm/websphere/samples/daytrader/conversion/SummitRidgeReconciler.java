@@ -118,6 +118,7 @@ public final class SummitRidgeReconciler {
 
         Map<String, Position> expectedPositions = new LinkedHashMap<String, Position>();
         Map<String, BigDecimal> sourcePrices = new LinkedHashMap<String, BigDecimal>();
+        Set<String> convertedPrices = new LinkedHashSet<String>();
         for (Row row : export.getHoldings()) {
             String accountNumber = row.get("account_number");
             String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
@@ -125,12 +126,16 @@ public final class SummitRidgeReconciler {
             String key = positionKey(accountNumber, symbol);
             BigDecimal marketValue = decimal(row.get("market_value"));
             BigDecimal price = decimal(row.get("market_price"));
-            if (price != null && !symbol.isEmpty() && !sourcePrices.containsKey(key)) {
-                sourcePrices.put(key, price);
-            }
             source.positions++;
             source.marketValue = add(source.marketValue, marketValue);
             HeldOut entry = heldOutByLocation.get(row.location());
+            // Price loaded positions from converted lots; a held-out lot only prices a position nothing converted into.
+            if (price != null && !symbol.isEmpty() && (entry == null ? !convertedPrices.contains(key) : !sourcePrices.containsKey(key))) {
+                sourcePrices.put(key, price);
+                if (entry == null) {
+                    convertedPrices.add(key);
+                }
+            }
             if (entry != null) {
                 held.positions++;
                 held.marketValue = add(held.marketValue, marketValue);
