@@ -32,13 +32,28 @@ public final class LoadReport {
     private final int accountsWithCash;
     private final BigDecimal cashLoaded;
     private final List<ConversionException> exceptionsSkipped;
+    private final List<String> accountsHeldOut;
+    private final int holdingsHeldOut;
 
-    LoadReport(int accountsLoaded, int holdingsLoaded, int accountsWithCash, BigDecimal cashLoaded, List<ConversionException> exceptionsSkipped) {
+    LoadReport(int accountsLoaded, int holdingsLoaded, int accountsWithCash, BigDecimal cashLoaded, List<ConversionException> exceptionsSkipped,
+            List<String> accountsHeldOut, int holdingsHeldOut) {
         this.accountsLoaded = accountsLoaded;
         this.holdingsLoaded = holdingsLoaded;
         this.accountsWithCash = accountsWithCash;
         this.cashLoaded = cashLoaded;
         this.exceptionsSkipped = Collections.unmodifiableList(new ArrayList<ConversionException>(exceptionsSkipped));
+        this.accountsHeldOut = Collections.unmodifiableList(new ArrayList<String>(accountsHeldOut));
+        this.holdingsHeldOut = holdingsHeldOut;
+    }
+
+    /** Mapped accounts not written because they have an account-level exception (e.g. missing or rejected cash). */
+    public List<String> getAccountsHeldOut() {
+        return accountsHeldOut;
+    }
+
+    /** Mapped holdings not written because their account was held out. */
+    public int getHoldingsHeldOut() {
+        return holdingsHeldOut;
     }
 
     /** ACCOUNTEJB rows (each with its ACCOUNTPROFILEEJB row) for the converted account numbers. */
@@ -81,6 +96,8 @@ public final class LoadReport {
         text.append("Accounts loaded:    ").append(accountsLoaded).append('\n');
         text.append("Holdings loaded:    ").append(holdingsLoaded).append('\n');
         text.append("Cash loaded:        $").append(cashLoaded.toPlainString()).append(" across ").append(accountsWithCash).append(" accounts\n");
+        text.append("Accounts held out:  ").append(accountsHeldOut.size()).append(" with ").append(holdingsHeldOut).append(" holdings ")
+                .append(accountsHeldOut).append('\n');
         text.append("Exceptions skipped: ").append(exceptionsSkipped.size()).append(' ').append(getExceptionsSkippedByCode()).append('\n');
         for (ConversionException exception : exceptionsSkipped) {
             text.append("  ").append(exception).append('\n');

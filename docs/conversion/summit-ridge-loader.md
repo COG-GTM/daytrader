@@ -11,6 +11,9 @@ Tests: `SummitRidgeLoaderTest` (`mvn test`, embedded Derby built from `src/main/
 - Writes only the records the field map produced: `ACCOUNTPROFILEEJB`, `ACCOUNTEJB` (with cash in
   `BALANCE`/`OPENBALANCE`) and `HOLDINGEJB`. Every field-map exception stays out of the load and is listed
   in the report; a missing cost basis is never filled in.
+- An account with an account-level exception (an `accounts.csv` or `cash.csv` exception such as `MISSING_CASH` or a
+  rejected cash line) is held out with all its holdings instead of being loaded with a null balance. The report
+  lists held-out accounts and their holding count. Holding-level exceptions keep out only that holding.
 - One transaction: refused before writing if any converted account number is already loaded, and rolled
   back on any error, so a load is all or nothing.
 - `ACCOUNTID` and `HOLDINGID` are reserved from `KEYGENEJB` (`account`, `holding`) and the key values are
@@ -39,4 +42,5 @@ the sample export and prints the report. Result on the sample export:
 | Accounts loaded | 6 |
 | Holdings loaded | 11 |
 | Cash loaded | $310,628.02 across 6 accounts |
+| Accounts held out | 0 |
 | Exceptions skipped | 7 (2 `MISSING_COST_BASIS`, 1 `COST_BASIS_PRECISION`, 2 `MISSING_SYMBOL`, 1 `INVALID_QUANTITY`, 1 `ORPHAN_RECORD`) |

@@ -23,7 +23,9 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedAccount;
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult.MappedHolding;
@@ -34,7 +36,8 @@ import com.ibm.websphere.samples.daytrader.entities.HoldingDataBean;
 /**
  * Writes a {@link ConversionResult} into the AdviceWorks (DayTrader) schema over plain JDBC.
  *
- * <p>Only mapped records are written; every field-map exception stays out of the load and is reported.
+ * <p>Only mapped records are written; every field-map exception stays out of the load and is reported. An account
+ * with an account-level exception (such as missing or rejected cash) is held out with all its holdings.
  * The load is one transaction: it is refused before anything is written if a converted account number
  * already exists, and rolled back on any error. ACCOUNTID and HOLDINGID come from KEYGENEJB the same way
  * {@code KeySequenceDirect} allocates them, so the application keeps generating unique keys afterwards.
@@ -56,9 +59,19 @@ public final class SummitRidgeLoader {
     private static final String INSERT_HOLDING = "insert into holdingejb (holdingid, account_accountid, quote_symbol, quantity, purchaseprice, purchasedate) values (?, ?, ?, ?, ?, ?)";
 
     public LoadReport load(Connection conn, ConversionResult result) throws SQLException {
+        Set<String> withAccountException = accountsWithAccountLevelException(result.getExceptions());
+        List<MappedAccount> toLoad = new ArrayList<MappedAccount>();
         List<String> userIds = new ArrayList<String>();
+        List<String> heldOut = new ArrayList<String>();
         int holdingCount = 0;
+        int holdingsHeldOut = 0;
         for (MappedAccount mapped : result.getAccounts()) {
+            if (withAccountException.contains(mapped.getSourceAccountNumber())) {
+                heldOut.add(mapped.getSourceAccountNumber());
+                holdingsHeldOut += mapped.getHoldings().size();
+                continue;
+            }
+            toLoad.add(mapped);
             userIds.add(mapped.getSourceAccountNumber());
             holdingCount += mapped.getHoldings().size();
         }
@@ -77,7 +90,7 @@ public final class SummitRidgeLoader {
             PreparedStatement accounts = conn.prepareStatement(INSERT_ACCOUNT);
             PreparedStatement holdings = conn.prepareStatement(INSERT_HOLDING);
             try {
-                for (MappedAccount mapped : result.getAccounts()) {
+                for (MappedAccount mapped : toLoad) {
                     AccountDataBean account = mapped.getAccount();
                     account.setAccountID(nextAccountId++);
                     addProfile(profiles, mapped.getProfile());
@@ -104,7 +117,23 @@ public final class SummitRidgeLoader {
             conn.setAutoCommit(autoCommit);
         }
 
-        return readBack(conn, userIds, result.getExceptions());
+        return readBack(conn, userIds, result.getExceptions(), heldOut, holdingsHeldOut);
+    }
+
+    /**
+     * Accounts with an exception on their accounts.csv or cash.csv record (for example missing or rejected cash).
+     * They are held out of the load with all their holdings instead of being loaded with a null balance.
+     * Holding-level exceptions only keep that holding out.
+     */
+    static Set<String> accountsWithAccountLevelException(List<ConversionException> exceptions) {
+        Set<String> accounts = new HashSet<String>();
+        for (ConversionException exception : exceptions) {
+            String location = exception.getSourceLocation();
+            if (location.startsWith(SummitRidgeExport.ACCOUNTS_FILE + ":") || location.startsWith(SummitRidgeExport.CASH_FILE + ":")) {
+                accounts.add(exception.getAccountNumber());
+            }
+        }
+        return accounts;
     }
 
     /** Reserves {@code count} consecutive keys from KEYGENEJB and returns the first. */
@@ -190,7 +219,8 @@ public final class SummitRidgeLoader {
         return existing;
     }
 
-    private static LoadReport readBack(Connection conn, List<String> userIds, List<ConversionException> exceptions) throws SQLException {
+    private static LoadReport readBack(Connection conn, List<String> userIds, List<ConversionException> exceptions, List<String> heldOut,
+            int holdingsHeldOut) throws SQLException {
         int accounts = 0;
         int holdings = 0;
         int accountsWithCash = 0;
@@ -224,6 +254,6 @@ public final class SummitRidgeLoader {
         if (!conn.getAutoCommit()) {
             conn.commit();
         }
-        return new LoadReport(accounts, holdings, accountsWithCash, cash, exceptions);
+        return new LoadReport(accounts, holdings, accountsWithCash, cash, exceptions, heldOut, holdingsHeldOut);
     }
 }

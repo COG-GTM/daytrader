@@ -194,19 +194,54 @@ class SummitRidgeLoaderTest {
     }
 
     @Test
-    void accountWithNoCashLoadsWithNullBalance() throws Exception {
-        String accounts = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n"
-                + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
-        ConversionResult result = new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts),
-                new StringReader("account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n"),
-                new StringReader("account_number,cash_type,amount,as_of_date\n")));
-        LoadReport report = new SummitRidgeLoader().load(conn, result);
-        assertEquals(1, report.getAccountsLoaded());
-        assertEquals(0, report.getAccountsWithCash());
-        assertMoney("0", report.getCashLoaded());
+    void accountWithMissingCashIsHeldOutWithItsHoldings() throws Exception {
+        LoadReport report = loadSmallExport("SRA-2,CORE,5.00,11/27/2026\n");
         assertEquals(Integer.valueOf(1), report.getExceptionsSkippedByCode().get(Code.MISSING_CASH));
-        assertNull(decimal("select balance from accountejb where profile_userid = 'SRA-1'"));
-        assertEquals(0, count("select count(*) from accountprofileejb where email is not null"));
+        assertHeldOut(report);
+    }
+
+    @Test
+    void accountWithRejectedCashLineIsHeldOutWithItsHoldings() throws Exception {
+        LoadReport report = loadSmallExport("SRA-1,CORE,100.00,11/27/2026\nSRA-1,SWEEP,0.005,11/27/2026\nSRA-2,CORE,5.00,11/27/2026\n");
+        assertEquals(Integer.valueOf(1), report.getExceptionsSkippedByCode().get(Code.INVALID_FIELD));
+        assertHeldOut(report);
+    }
+
+    @Test
+    void holdingExceptionDoesNotHoldOutItsAccount() throws Exception {
+        LoadReport report = loadSample();
+        assertEquals(Collections.emptyList(), report.getAccountsHeldOut());
+        assertEquals(0, report.getHoldingsHeldOut());
+        assertEquals(1, holdings("SRA-100215", "JPM"));
+        assertEquals(0, holdings("SRA-100215", "VTI"));
+        assertMoney("1749.60", decimal("select balance from accountejb where profile_userid = 'SRA-100215'"));
+    }
+
+    /** SRA-1 has one valid holding; SRA-2 has cash and no holdings. */
+    private LoadReport loadSmallExport(String cashLines) throws Exception {
+        String accounts = "account_number,registration_name,account_type,rep_code,open_date,email,mailing_address,status\n"
+                + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n"
+                + "SRA-2,Other Client,INDIVIDUAL,SR01,01/02/2020,,2 Main St,ACTIVE\n";
+        String holdings = "account_number,cusip,symbol,description,quantity,unit_cost,acquired_date,market_price,market_value\n"
+                + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n";
+        ConversionResult result = new SummitRidgeFieldMap().map(SummitRidgeExport.read(new StringReader(accounts), new StringReader(holdings),
+                new StringReader("account_number,cash_type,amount,as_of_date\n" + cashLines)));
+        assertEquals(1, result.getAccount("SRA-1").getHoldings().size());
+        return new SummitRidgeLoader().load(conn, result);
+    }
+
+    private void assertHeldOut(LoadReport report) throws Exception {
+        assertEquals(Collections.singletonList("SRA-1"), report.getAccountsHeldOut());
+        assertEquals(1, report.getHoldingsHeldOut());
+        assertEquals(1, report.getAccountsLoaded());
+        assertEquals(0, report.getHoldingsLoaded());
+        assertEquals(1, report.getAccountsWithCash());
+        assertMoney("5.00", report.getCashLoaded());
+        assertEquals(0, count("select count(*) from accountprofileejb where userid = 'SRA-1'"));
+        assertEquals(0, count("select count(*) from holdingejb"));
+        assertEquals(0, count("select count(*) from accountejb where balance is null"));
+        assertEquals(1, count("select keyval from keygenejb where keyname = 'account'"));
+        assertEquals(0, count("select keyval from keygenejb where keyname = 'holding'"));
     }
 
     @Test
