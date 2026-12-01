@@ -41,7 +41,7 @@ import com.ibm.websphere.samples.daytrader.conversion.SummitRidgeExport.Row;
  * as it now reads from the AdviceWorks tables. Links are relative to {@code /conversion/client/*}.
  *
  * <p>AdviceWorks values holdings from QUOTEEJB, which the conversion does not load, so the AdviceWorks
- * view prices each loaded quantity at the Summit Ridge market price, exactly as the reconciliation does.
+ * view prices each loaded lot at its Summit Ridge lot's market price, exactly as the reconciliation does.
  * Every amount is exact; nothing is rounded and no missing value is filled in.
  */
 public final class ClientPortfolioPage {
@@ -125,7 +125,7 @@ public final class ClientPortfolioPage {
             return Html.page("AdviceWorks - " + accountNumber, "adviceworks", AW_CSS, body.toString());
         }
 
-        Map<String, BigDecimal> prices = sourcePrices(export, result, accountNumber);
+        LotPrices prices = new LotPrices(export, result, accountNumber);
         PreparedStatement accountStmt = conn.prepareStatement("select accountid, creationdate, openbalance, balance from accountejb where profile_userid = ? order by accountid");
         PreparedStatement holdingStmt = conn.prepareStatement(
                 "select holdingid, quote_symbol, quantity, purchaseprice, purchasedate from holdingejb where account_accountid = ? order by holdingid");
@@ -150,7 +150,7 @@ public final class ClientPortfolioPage {
                     String symbol = rs.getString(2);
                     BigDecimal quantity = BigDecimal.valueOf(rs.getDouble(3));
                     BigDecimal purchasePrice = rs.getBigDecimal(4);
-                    BigDecimal price = prices.get(symbol);
+                    BigDecimal price = prices.price(symbol, quantity, purchasePrice);
                     BigDecimal value = price == null ? null : quantity.multiply(price);
                     marketValue = value == null ? marketValue : marketValue.add(value);
                     holdings.append("<tr><td>").append(rs.getInt(1)).append("</td><td>").append(escape(date(rs.getTimestamp(5)))).append("</td><td>")
@@ -294,27 +294,74 @@ public final class ClientPortfolioPage {
         }
     }
 
-    /** Price per symbol from this client's converted lots; a held-out lot only prices a symbol nothing converted into (as the reconciler does). */
-    private static Map<String, BigDecimal> sourcePrices(SummitRidgeExport export, ConversionResult result, String accountNumber) {
-        Map<String, ConversionException> heldOut = heldOutByLocation(result);
-        boolean accountHeldOut = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions()).contains(accountNumber);
-        Map<String, BigDecimal> prices = new LinkedHashMap<String, BigDecimal>();
-        Set<String> converted = new java.util.HashSet<String>();
-        for (Row row : export.getHoldings()) {
-            String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
-            BigDecimal price = Html.decimal(row.get("market_price"));
-            if (!accountNumber.equals(row.get("account_number")) || price == null || symbol.isEmpty()) {
-                continue;
-            }
-            boolean rowConverted = !accountHeldOut && !heldOut.containsKey(row.location());
-            if (rowConverted ? !converted.contains(symbol) : !prices.containsKey(symbol)) {
-                prices.put(symbol, price);
-                if (rowConverted) {
-                    converted.add(symbol);
+    /**
+     * Source market prices per lot (quantity @ unit cost), as the reconciler values loaded lots: each loaded lot takes the price of a
+     * distinct source lot it matches, from converted lots (held-out lots only for a symbol nothing converted into); an unmatched lot
+     * takes the symbol's price when all its lots share one, otherwise it has no price.
+     */
+    private static final class LotPrices {
+        private final Map<String, Map<String, List<BigDecimal>>> converted = new LinkedHashMap<String, Map<String, List<BigDecimal>>>();
+        private final Map<String, Map<String, List<BigDecimal>>> heldOut = new LinkedHashMap<String, Map<String, List<BigDecimal>>>();
+        private final Map<String, Map<String, List<BigDecimal>>> unused = new LinkedHashMap<String, Map<String, List<BigDecimal>>>();
+
+        LotPrices(SummitRidgeExport export, ConversionResult result, String accountNumber) {
+            Map<String, ConversionException> byLocation = heldOutByLocation(result);
+            boolean accountHeldOut = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions()).contains(accountNumber);
+            for (Row row : export.getHoldings()) {
+                if (!accountNumber.equals(row.get("account_number"))) {
+                    continue;
                 }
+                boolean rowConverted = !accountHeldOut && !byLocation.containsKey(row.location());
+                String symbol = row.get("symbol").toUpperCase(Locale.ROOT);
+                Map<String, List<BigDecimal>> byLot = (rowConverted ? converted : heldOut).get(symbol);
+                if (byLot == null) {
+                    byLot = new LinkedHashMap<String, List<BigDecimal>>();
+                    (rowConverted ? converted : heldOut).put(symbol, byLot);
+                }
+                String lot = lot(Html.decimal(row.get("quantity")), Html.decimal(row.get("unit_cost")));
+                if (!byLot.containsKey(lot)) {
+                    byLot.put(lot, new ArrayList<BigDecimal>());
+                }
+                byLot.get(lot).add(Html.decimal(row.get("market_price")));
             }
         }
-        return prices;
+
+        BigDecimal price(String symbol, BigDecimal quantity, BigDecimal unitCost) {
+            Map<String, List<BigDecimal>> source = converted.containsKey(symbol) ? converted.get(symbol) : heldOut.get(symbol);
+            if (source == null) {
+                return null;
+            }
+            Map<String, List<BigDecimal>> remaining = unused.get(symbol);
+            if (remaining == null) {
+                remaining = new LinkedHashMap<String, List<BigDecimal>>();
+                for (Map.Entry<String, List<BigDecimal>> e : source.entrySet()) {
+                    remaining.put(e.getKey(), new ArrayList<BigDecimal>(e.getValue()));
+                }
+                unused.put(symbol, remaining);
+            }
+            List<BigDecimal> matches = remaining.get(lot(quantity, unitCost));
+            if (matches != null && !matches.isEmpty()) {
+                return matches.remove(0);
+            }
+            BigDecimal shared = null;
+            for (List<BigDecimal> prices : source.values()) {
+                for (BigDecimal price : prices) {
+                    if (price == null || (shared != null && shared.compareTo(price) != 0)) {
+                        return null;
+                    }
+                    shared = price;
+                }
+            }
+            return shared;
+        }
+
+        private static String lot(BigDecimal quantity, BigDecimal unitCost) {
+            return plain(quantity) + " @ " + plain(unitCost);
+        }
+
+        private static String plain(BigDecimal value) {
+            return value == null ? "?" : value.stripTrailingZeros().toPlainString();
+        }
     }
 
     private static Map<String, ConversionException> heldOutByLocation(ConversionResult result) {
