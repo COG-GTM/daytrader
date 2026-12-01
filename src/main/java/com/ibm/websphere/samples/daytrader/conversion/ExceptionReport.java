@@ -45,10 +45,12 @@ public final class ExceptionReport {
                 "Custodian-confirmed share quantity, or confirmation the position is closed and should not convert.");
         define(Code.ORPHAN_RECORD, "Orphan account",
                 "The account record for this account number, the correct account number if it was mis-keyed, or confirmation the account is closed and the record should be dropped.");
+        define(Code.ACCOUNT_NOT_CONVERTED, "Account not converted",
+                "Nothing for this record itself: resolve its account's accounts.csv exception first, then confirm this record should load under the corrected account.");
         define(Code.MISSING_CASH, "Missing cash",
                 "The account's cash balance as of the export date (a zero balance only if confirmed).");
         define(Code.INVALID_FIELD, "Invalid field",
-                "A corrected value for the field named in the issue.");
+                "A corrected value for the field named in the issue; for an amount that exceeds DECIMAL(14,2), confirmation of the true amount and how it should be split or held, since it will not be truncated.");
         define(Code.DUPLICATE_ACCOUNT, "Duplicate account",
                 "Which accounts.csv record is authoritative for this account number.");
     }

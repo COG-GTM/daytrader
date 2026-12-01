@@ -100,6 +100,20 @@ class ExceptionReportTest {
     }
 
     @Test
+    void recordsOfRejectedAccountsAndOversizedMoneyGetTheirOwnGuidance() {
+        ConversionException notConverted = new ConversionException(Code.ACCOUNT_NOT_CONVERTED, "SRA-2", "cash.csv:3", "",
+                "cash line for an account that was rejected; see its accounts.csv exception");
+        ConversionException oversized = new ConversionException(Code.INVALID_FIELD, "SRA-3", "cash.csv:4", "",
+                "amount 123456789012345.00 exceeds DECIMAL(14,2)");
+        String md = new ExceptionReport(Arrays.asList(oversized, notConverted)).toMarkdown();
+        assertTrue(md.indexOf("`cash.csv:3`") < md.indexOf("`cash.csv:4`"), "ACCOUNT_NOT_CONVERTED groups before INVALID_FIELD");
+        assertTrue(md.contains("| Account not converted (`ACCOUNT_NOT_CONVERTED`) | 1 |"), md);
+        assertTrue(md.contains("resolve its account's accounts.csv exception first"), md);
+        assertTrue(md.contains("will not be truncated"), md);
+        assertFalse(md.contains("99999999999999.99"), "must not cap an oversized amount");
+    }
+
+    @Test
     void cellsEscapePipesAndNewlines() {
         ConversionException e = new ConversionException(Code.INVALID_FIELD, "SRA-1", "holdings.csv:2", "", "bad | value\nhere");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
