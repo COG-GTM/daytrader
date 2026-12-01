@@ -4,12 +4,13 @@ Generated from the sample export by `ExceptionReport` (step 4); `ExceptionReport
 
 ```
 mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/classpath.txt \
-  && { sed '/^The Summit Ridge -> AdviceWorks/,$d' docs/conversion/summit-ridge-exceptions.md &&
+  && { sed '/^<!-- generated report below -->$/q' docs/conversion/summit-ridge-exceptions.md &&
   java -cp "target/classes:$(cat target/classpath.txt)" \
     com.ibm.websphere.samples.daytrader.conversion.ExceptionReport; } > target/summit-ridge-exceptions.md \
   && mv target/summit-ridge-exceptions.md docs/conversion/summit-ridge-exceptions.md
 ```
 
+<!-- generated report below -->
 The Summit Ridge -> AdviceWorks field map raised 7 exceptions. None of them has been filled in, defaulted or rounded; the record or value each one names stays out of the load until operations supplies the item below.
 
 | Exception | Count |

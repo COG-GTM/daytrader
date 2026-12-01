@@ -289,23 +289,44 @@ class ExceptionReportTest {
                 && preamble.contains("Regenerate with:")
                 && preamble.contains("com.ibm.websphere.samples.daytrader.conversion.ExceptionReport"),
                 "the report must keep its title and regeneration instructions");
+        assertTrue(preamble.endsWith("\n\n<!-- generated report below -->\n"),
+                "the regeneration command keeps everything through the generated-report marker");
         assertFalse(preamble.contains("field map raised") || preamble.contains("\n|"),
                 "only the title and regeneration instructions may precede the generated report");
         assertFalse(hasOpenFence(preamble), "every code fence before the generated report must be closed");
         assertTrue(hasOpenFence("```bash\nmvn test\n```bash\n"), "a labeled fence does not close a block");
         assertTrue(hasOpenFence("````\nmvn test\n```\n"), "a shorter fence does not close a block");
+        assertTrue(hasOpenFence("~~~\nmvn test\n```\n") && hasOpenFence("   ```\nmvn test\n"),
+                "tilde and indented fences open blocks too");
+        assertFalse(hasOpenFence("~~~ bash\nmvn test\n  ~~~~\n"), "a longer, indented closer of the same kind closes a block");
     }
 
+    /** CommonMark fenced code blocks: up to 3 spaces of indent, 3+ backticks or tildes, closed by a bare run of the same at least as long. */
     private static boolean hasOpenFence(String text) {
+        char openChar = 0;
         int openLength = 0;
         for (String line : text.split("\n", -1)) {
-            int ticks = 0;
-            while (ticks < line.length() && line.charAt(ticks) == '`') {
-                ticks++;
+            int indent = 0;
+            while (indent < line.length() && indent < 4 && line.charAt(indent) == ' ') {
+                indent++;
             }
-            if (openLength == 0 && ticks >= 3) {
-                openLength = ticks;
-            } else if (openLength > 0 && ticks >= openLength && line.substring(ticks).trim().isEmpty()) {
+            if (indent > 3 || indent == line.length()) {
+                continue;
+            }
+            char c = line.charAt(indent);
+            int run = indent;
+            while (run < line.length() && line.charAt(run) == c) {
+                run++;
+            }
+            int length = run - indent;
+            String rest = line.substring(run);
+            if ((c != '`' && c != '~') || length < 3) {
+                continue;
+            }
+            if (openLength == 0 && !(c == '`' && rest.indexOf('`') >= 0)) {
+                openChar = c;
+                openLength = length;
+            } else if (openLength > 0 && c == openChar && length >= openLength && rest.trim().isEmpty()) {
                 openLength = 0;
             }
         }
