@@ -1,0 +1,143 @@
+/**
+ * (C) Copyright IBM Corporation 2026.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.websphere.samples.daytrader.conversion;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
+
+/**
+ * Operations hand-off for the exceptions {@link SummitRidgeFieldMap} refused to convert: one line per exception
+ * with what operations must supply before the record can load. It only describes the gap; it never proposes a
+ * value, so nothing in it can be read as a guessed cost basis, symbol or quantity.
+ */
+public final class ExceptionReport {
+
+    private static final Map<Code, String> CATEGORY = new EnumMap<Code, String>(Code.class);
+    private static final Map<Code, String> OPERATIONS_MUST_SUPPLY = new EnumMap<Code, String>(Code.class);
+
+    static {
+        define(Code.MISSING_COST_BASIS, "Missing purchase price",
+                "Per-share purchase price (unit cost) and acquired date from the prior custodian's cost-basis records.");
+        define(Code.COST_BASIS_PRECISION, "Sub-cent cost",
+                "The custodian's authoritative cost basis for the lot (total cost, or a per-share cost with at most 2 decimals); the converter will not round it.");
+        define(Code.MISSING_SYMBOL, "No ticker",
+                "The AdviceWorks symbol to carry this CUSIP under, or a decision to hold it outside AdviceWorks.");
+        define(Code.INVALID_QUANTITY, "Zero or invalid shares",
+                "Custodian-confirmed share quantity, or confirmation the position is closed and should not convert.");
+        define(Code.ORPHAN_RECORD, "Orphan account",
+                "The account record for this account number, the correct account number if it was mis-keyed, or confirmation the account is closed and the record should be dropped.");
+        define(Code.MISSING_CASH, "Missing cash",
+                "The account's cash balance as of the export date (a zero balance only if confirmed).");
+        define(Code.INVALID_FIELD, "Invalid field",
+                "A corrected value for the field named in the issue.");
+        define(Code.DUPLICATE_ACCOUNT, "Duplicate account",
+                "Which accounts.csv record is authoritative for this account number.");
+    }
+
+    private static void define(Code code, String category, String operationsMustSupply) {
+        CATEGORY.put(code, category);
+        OPERATIONS_MUST_SUPPLY.put(code, operationsMustSupply);
+    }
+
+    private final List<ConversionException> exceptions;
+
+    public ExceptionReport(ConversionResult result) {
+        this(result.getExceptions());
+    }
+
+    public ExceptionReport(List<ConversionException> exceptions) {
+        List<ConversionException> ordered = new ArrayList<ConversionException>();
+        for (Code code : Code.values()) {
+            for (ConversionException exception : exceptions) {
+                if (exception.getCode() == code) {
+                    ordered.add(exception);
+                }
+            }
+        }
+        this.exceptions = Collections.unmodifiableList(ordered);
+    }
+
+    /** Exceptions grouped by code in {@link Code} order, source order within a code. */
+    public List<ConversionException> getExceptions() {
+        return exceptions;
+    }
+
+    public Map<Code, Integer> countsByCode() {
+        Map<Code, Integer> counts = new EnumMap<Code, Integer>(Code.class);
+        for (ConversionException exception : exceptions) {
+            Integer count = counts.get(exception.getCode());
+            counts.put(exception.getCode(), count == null ? 1 : count + 1);
+        }
+        return counts;
+    }
+
+    public static String category(Code code) {
+        return CATEGORY.get(code);
+    }
+
+    public static String operationsMustSupply(Code code) {
+        return OPERATIONS_MUST_SUPPLY.get(code);
+    }
+
+    /** Markdown body for the operations ticket. */
+    public String toMarkdown() {
+        StringBuilder md = new StringBuilder();
+        md.append("The Summit Ridge -> AdviceWorks field map held back ").append(exceptions.size())
+                .append(exceptions.size() == 1 ? " source record" : " source records")
+                .append(". None of them has been filled in, defaulted or rounded; each stays out of the load until operations supplies the item below.\n\n");
+        if (exceptions.isEmpty()) {
+            return md.toString();
+        }
+
+        md.append("| Exception | Count |\n|---|---|\n");
+        for (Map.Entry<Code, Integer> entry : countsByCode().entrySet()) {
+            md.append("| ").append(category(entry.getKey())).append(" (`").append(entry.getKey()).append("`) | ")
+                    .append(entry.getValue()).append(" |\n");
+        }
+
+        md.append("\n| # | Exception | Account | Security | Source | Issue | Operations must supply |\n|---|---|---|---|---|---|---|\n");
+        int n = 1;
+        for (ConversionException exception : exceptions) {
+            md.append("| ").append(n++)
+                    .append(" | ").append(cell(category(exception.getCode())))
+                    .append(" | ").append(cell(exception.getAccountNumber()))
+                    .append(" | ").append(cell(exception.getSymbol()))
+                    .append(" | `").append(cell(exception.getSourceLocation())).append('`')
+                    .append(" | ").append(cell(exception.getDetail()))
+                    .append(" | ").append(cell(operationsMustSupply(exception.getCode())))
+                    .append(" |\n");
+        }
+        return md.toString();
+    }
+
+    private static String cell(String value) {
+        if (value == null || value.isEmpty()) {
+            return "-";
+        }
+        return value.replace("|", "\\|").replace("\r", " ").replace("\n", " ");
+    }
+
+    /** Prints the operations report for the bundled sample export. */
+    public static void main(String[] args) throws IOException {
+        System.out.print(new ExceptionReport(new SummitRidgeFieldMap().map(SummitRidgeExport.readSample())).toMarkdown());
+    }
+}

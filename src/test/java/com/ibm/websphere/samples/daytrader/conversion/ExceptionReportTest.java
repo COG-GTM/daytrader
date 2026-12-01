@@ -1,0 +1,131 @@
+/**
+ * (C) Copyright IBM Corporation 2026.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.websphere.samples.daytrader.conversion;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import com.ibm.websphere.samples.daytrader.conversion.ConversionException.Code;
+
+class ExceptionReportTest {
+
+    private static ExceptionReport report;
+    private static String markdown;
+
+    @BeforeAll
+    static void buildSampleReport() throws IOException {
+        report = new ExceptionReport(new SummitRidgeFieldMap().map(SummitRidgeExport.readSample()));
+        markdown = report.toMarkdown();
+    }
+
+    @Test
+    void sampleReportHasSevenExceptionsByCategory() {
+        Map<Code, Integer> expected = new LinkedHashMap<Code, Integer>();
+        expected.put(Code.MISSING_COST_BASIS, 2);
+        expected.put(Code.COST_BASIS_PRECISION, 1);
+        expected.put(Code.MISSING_SYMBOL, 2);
+        expected.put(Code.INVALID_QUANTITY, 1);
+        expected.put(Code.ORPHAN_RECORD, 1);
+        assertEquals(expected, report.countsByCode());
+        assertEquals(7, report.getExceptions().size());
+    }
+
+    @Test
+    void exceptionsAreGroupedByCodeInSourceOrder() {
+        List<String> keys = new ArrayList<String>();
+        for (ConversionException e : report.getExceptions()) {
+            keys.add(e.getAccountNumber() + " " + e.getSymbol());
+        }
+        assertEquals(Arrays.asList("SRA-100215 VTI", "SRA-100340 BRK.B", "SRA-100215 WMT", "SRA-100512 912828YK0", "SRA-100512 G9T00X100",
+                "SRA-100477 TSLA", "SRA-100999 XOM"), keys);
+    }
+
+    @Test
+    void everyCodeSaysWhatOperationsMustSupply() {
+        for (Code code : Code.values()) {
+            assertNotNull(ExceptionReport.category(code), code.name());
+            assertNotNull(ExceptionReport.operationsMustSupply(code), code.name());
+        }
+    }
+
+    @Test
+    void markdownListsEachExceptionWithWhatOperationsMustSupply() {
+        assertTrue(markdown.startsWith("The Summit Ridge -> AdviceWorks field map held back 7 source records."));
+        for (ConversionException e : report.getExceptions()) {
+            String row = rowFor(e.getSourceLocation());
+            assertTrue(row.contains("| " + e.getAccountNumber() + " |"), row);
+            assertTrue(row.contains(ExceptionReport.category(e.getCode())), row);
+            assertTrue(row.endsWith("| " + ExceptionReport.operationsMustSupply(e.getCode()) + " |"), row);
+        }
+        assertTrue(markdown.contains("| Missing purchase price (`MISSING_COST_BASIS`) | 2 |"));
+        assertTrue(markdown.contains("| Orphan account (`ORPHAN_RECORD`) | 1 |"));
+    }
+
+    @Test
+    void reportNeverProposesACostBasis() {
+        assertTrue(rowFor("holdings.csv:8").contains("unit_cost is blank"));
+        assertTrue(rowFor("holdings.csv:11").contains("unit_cost is blank"));
+        assertFalse(rowFor("holdings.csv:8").contains("188.40"), "must not borrow VTI cost from another account");
+        assertTrue(rowFor("holdings.csv:10").contains("unit_cost 61.4837 has more than 2 decimals"));
+        assertFalse(markdown.contains("61.48 "), "must not show a rounded cost");
+    }
+
+    @Test
+    void cellsEscapePipesAndNewlines() {
+        ConversionException e = new ConversionException(Code.INVALID_FIELD, "SRA-1", "holdings.csv:2", "", "bad | value\nhere");
+        String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
+        assertTrue(md.contains("| SRA-1 | - | `holdings.csv:2` | bad \\| value here |"), md);
+        assertTrue(md.contains("held back 1 source record."));
+    }
+
+    @Test
+    void emptyReportSaysNothingWasHeldBack() {
+        String md = new ExceptionReport(Collections.<ConversionException>emptyList()).toMarkdown();
+        assertTrue(md.startsWith("The Summit Ridge -> AdviceWorks field map held back 0 source records."));
+        assertFalse(md.contains("|"));
+    }
+
+    @Test
+    void committedReportMatchesGeneratedReport() throws IOException {
+        String committed = new String(Files.readAllBytes(Paths.get("docs/conversion/summit-ridge-exceptions.md")), StandardCharsets.UTF_8);
+        assertTrue(committed.contains(markdown), "regenerate docs/conversion/summit-ridge-exceptions.md with ExceptionReport.main");
+    }
+
+    private static String rowFor(String sourceLocation) {
+        for (String line : markdown.split("\n")) {
+            if (line.contains("`" + sourceLocation + "`")) {
+                return line;
+            }
+        }
+        throw new AssertionError("no row for " + sourceLocation);
+    }
+}
