@@ -68,6 +68,18 @@ public final class ClientPortfolioPage {
         body.append("<table class=\"facts\"><tbody>\n").append(fact("Account number", account.get("account_number"))).append(fact("Account type", account.get("account_type")))
                 .append(fact("Rep code", account.get("rep_code"))).append(fact("Opened", account.get("open_date"))).append(fact("Mailing address", account.get("mailing_address")))
                 .append(fact("Email", account.get("email"))).append(fact("Status", account.get("status"))).append("</tbody></table>\n");
+        if (accountHeldOut) {
+            StringBuilder codes = new StringBuilder();
+            for (ConversionException e : result.getExceptions()) {
+                String location = e.getSourceLocation();
+                if (accountNumber.equals(e.getAccountNumber())
+                        && (location.startsWith(SummitRidgeExport.ACCOUNTS_FILE + ":") || location.startsWith(SummitRidgeExport.CASH_FILE + ":"))) {
+                    codes.append(codes.length() == 0 ? "" : ", ").append("<code>").append(e.getCode()).append("</code> at ").append(escape(location));
+                }
+            }
+            body.append("<p id=\"account-held-out\">Held out: this account does not convert (").append(codes)
+                    .append("), so its holdings and cash stay out of AdviceWorks.</p>\n");
+        }
 
         BigDecimal marketValue = BigDecimal.ZERO;
         body.append("<h2>Holdings</h2>\n<table id=\"holdings\">\n<thead><tr><th>CUSIP</th><th>Symbol</th><th>Description</th><th class=\"num\">Quantity</th>"
@@ -100,7 +112,7 @@ public final class ClientPortfolioPage {
             }
             BigDecimal amount = Html.decimal(row.get("amount"));
             cash = amount == null ? cash : cash.add(amount);
-            body.append("<tr><td>").append(escape(row.get("cash_type"))).append("</td><td>").append(escape(row.get("as_of_date"))).append("</td>")
+            body.append("<tr").append(accountHeldOut ? " class=\"held-out\"" : "").append("><td>").append(escape(row.get("cash_type"))).append("</td><td>").append(escape(row.get("as_of_date"))).append("</td>")
                     .append(num(money(amount))).append("</tr>\n");
         }
         body.append("</tbody>\n</table>\n");

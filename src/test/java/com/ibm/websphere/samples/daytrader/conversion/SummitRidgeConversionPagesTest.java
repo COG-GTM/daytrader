@@ -204,6 +204,11 @@ class SummitRidgeConversionPagesTest {
         String before = ClientPortfolioPage.renderSummitRidge(export, result, "SRA-2");
         assertTrue(before.contains("Held out with the account"), before);
         assertFalse(before.contains("<td>Converts</td>"), before);
+        assertTrue(before.contains("<p id=\"account-held-out\">Held out: this account does not convert (<code>"), before);
+        assertTrue(before.contains("<tr class=\"held-out\"><td>CORE</td>"), "cash row marked held out: " + before);
+        String converted = ClientPortfolioPage.renderSummitRidge(export, result, "SRA-1");
+        assertFalse(converted.contains("account-held-out"), converted);
+        assertFalse(converted.contains("<tr class=\"held-out\"><td>CORE</td>"), converted);
         String after = ClientPortfolioPage.renderAdviceWorks(conn, export, result, reconcile(), "SRA-2");
         assertTrue(after.contains("no profile in AdviceWorks"), after);
         assertTrue(after.contains("id=\"held-out\""), "held-out reasons still shown: " + after);
