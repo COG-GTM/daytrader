@@ -190,14 +190,20 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
-    void rejectedCashLineHoldsOutTheWholeAccountBalance() throws Exception {
+    void rejectedCashLineHoldsOutTheWholeAccount() throws Exception {
         String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n";
         String cash = CASH_HEADER + "SRA-1,CORE,100.00,11/27/2026\nSRA-1,SWEEP,12.345,11/27/2026\n";
-        ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, cash);
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, cash);
         assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.ACCOUNTS, "1", "1", "0", "0");
+        assertLine(report, Measure.POSITIONS, "1", "1", "0", "0");
+        assertLine(report, Measure.MARKET_VALUE, "2314.00", "2314.00", "0", "0");
         assertLine(report, Measure.CASH, "112.345", "112.345", "0", "0");
         assertEquals(1, report.getHeldOut().size());
         assertEquals(Code.INVALID_FIELD, report.getHeldOut().get(0).getException().getCode());
+        assertMoney("1", report.getHeldOut().get(0).getAmount(Measure.ACCOUNTS));
+        assertMoney("1", report.getHeldOut().get(0).getAmount(Measure.POSITIONS));
         assertMoney("112.345", report.getHeldOut().get(0).getAmount(Measure.CASH));
     }
 
@@ -207,9 +213,10 @@ class SummitRidgeReconcilerTest {
         String cash = CASH_HEADER + "SRA-1,CORE,999999999999.99,11/27/2026\nSRA-1,SWEEP,1.00,11/27/2026\n";
         ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, cash);
         assertTrue(report.isReconciled(), report.toString());
+        assertLine(report, Measure.ACCOUNTS, "1", "1", "0", "0");
         assertLine(report, Measure.CASH, "1000000000000.99", "1000000000000.99", "0", "0");
         assertEquals(Code.INVALID_FIELD, report.getHeldOut().get(0).getException().getCode());
-        assertEquals("accounts.csv:SRA-1", report.getHeldOut().get(0).getException().getSourceLocation());
+        assertEquals("accounts.csv:2", report.getHeldOut().get(0).getException().getSourceLocation());
     }
 
     @Test
@@ -240,11 +247,13 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
-    void accountWithNoCashLineReconcilesWithNullBalance() throws Exception {
+    void accountWithNoCashLineIsHeldOutWithItsHoldings() throws Exception {
         String accounts = ACCOUNTS_HEADER + "SRA-1,Test Client,INDIVIDUAL,SR01,01/02/2020,,1 Main St,ACTIVE\n";
-        ReconciliationReport report = loadAndReconcile(accounts, HOLDINGS_HEADER, CASH_HEADER);
+        String holdings = HOLDINGS_HEADER + "SRA-1,037833100,AAPL,APPLE INC,10,92.15,05/03/2016,231.40,2314.00\n";
+        ReconciliationReport report = loadAndReconcile(accounts, holdings, CASH_HEADER);
         assertTrue(report.isReconciled(), report.toString());
-        assertLine(report, Measure.ACCOUNTS, "1", "0", "1", "1");
+        assertLine(report, Measure.ACCOUNTS, "1", "1", "0", "0");
+        assertLine(report, Measure.POSITIONS, "1", "1", "0", "0");
         assertLine(report, Measure.CASH, "0", "0", "0", "0");
         assertEquals(Code.MISSING_CASH, report.getHeldOut().get(0).getException().getCode());
     }

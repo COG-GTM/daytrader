@@ -62,6 +62,16 @@ public final class SummitRidgeReconciler {
             }
         }
 
+        // The loader holds out every account with an accounts.csv or cash.csv exception, with all its holdings and cash.
+        Set<String> heldOutAccounts = SummitRidgeLoader.accountsWithAccountLevelException(result.getExceptions());
+        Map<String, HeldOut> heldOutByAccount = new LinkedHashMap<String, HeldOut>();
+        for (HeldOut entry : heldOut) {
+            String account = entry.getException().getAccountNumber();
+            if (heldOutAccounts.contains(account) && !heldOutByAccount.containsKey(account)) {
+                heldOutByAccount.put(account, entry);
+            }
+        }
+
         Totals source = new Totals();
         Totals held = new Totals();
         List<Break> breaks = new ArrayList<Break>();
@@ -72,29 +82,12 @@ public final class SummitRidgeReconciler {
             String accountNumber = row.get("account_number");
             accountNumbers.add(accountNumber);
             source.accounts++;
-            HeldOut entry = heldOutByLocation.get(row.location());
+            HeldOut entry = heldOut(row, heldOutByLocation, heldOutByAccount);
             if (entry != null) {
                 held.accounts++;
                 entry.add(Measure.ACCOUNTS, BigDecimal.ONE);
             } else {
                 expectedAccounts.add(accountNumber);
-            }
-        }
-
-        // The field map sets a balance only from all of an account's cash lines: when one line is rejected, or
-        // the total does not fit the money column, the whole balance is left unset and every line is held out.
-        Map<String, HeldOut> cashHeldOutByAccount = new LinkedHashMap<String, HeldOut>();
-        for (Row row : export.getCash()) {
-            String accountNumber = row.get("account_number");
-            HeldOut entry = heldOutByLocation.get(row.location());
-            if (entry != null && expectedAccounts.contains(accountNumber) && !cashHeldOutByAccount.containsKey(accountNumber)) {
-                cashHeldOutByAccount.put(accountNumber, entry);
-            }
-        }
-        for (String accountNumber : expectedAccounts) {
-            HeldOut entry = heldOutByLocation.get(SummitRidgeExport.ACCOUNTS_FILE + ":" + accountNumber);
-            if (entry != null && !cashHeldOutByAccount.containsKey(accountNumber)) {
-                cashHeldOutByAccount.put(accountNumber, entry);
             }
         }
 
@@ -104,10 +97,7 @@ public final class SummitRidgeReconciler {
             accountNumbers.add(accountNumber);
             BigDecimal amount = decimal(row.get("amount"));
             source.cash = add(source.cash, amount);
-            HeldOut entry = heldOutByLocation.get(row.location());
-            if (entry == null) {
-                entry = cashHeldOutByAccount.get(accountNumber);
-            }
+            HeldOut entry = heldOut(row, heldOutByLocation, heldOutByAccount);
             if (entry != null) {
                 held.cash = add(held.cash, amount);
                 entry.add(Measure.CASH, amount);
@@ -128,7 +118,7 @@ public final class SummitRidgeReconciler {
             BigDecimal price = decimal(row.get("market_price"));
             source.positions++;
             source.marketValue = add(source.marketValue, marketValue);
-            HeldOut entry = heldOutByLocation.get(row.location());
+            HeldOut entry = heldOut(row, heldOutByLocation, heldOutByAccount);
             // Price loaded positions from converted lots; a held-out lot only prices a position nothing converted into.
             if (price != null && !symbol.isEmpty() && (entry == null ? !convertedPrices.contains(key) : !sourcePrices.containsKey(key))) {
                 sourcePrices.put(key, price);
@@ -294,7 +284,13 @@ public final class SummitRidgeReconciler {
         }
     }
 
-    private static String positionKey(String accountNumber, String symbol) {
+    /** The exception holding out this source row: its own, else its account's account-level exception. */
+    private static HeldOut heldOut(Row row, Map<String, HeldOut> byLocation, Map<String, HeldOut> byAccount) {
+        HeldOut entry = byLocation.get(row.location());
+        return entry != null ? entry : byAccount.get(row.get("account_number"));
+    }
+
+        private static String positionKey(String accountNumber, String symbol) {
         return accountNumber + "|" + symbol;
     }
 
