@@ -251,6 +251,7 @@ public final class ExceptionReport {
             case Character.SPACE_SEPARATOR:
             case Character.LINE_SEPARATOR:
             case Character.PARAGRAPH_SEPARATOR:
+            case Character.UNASSIGNED:
                 return true;
             default:
                 return false;
