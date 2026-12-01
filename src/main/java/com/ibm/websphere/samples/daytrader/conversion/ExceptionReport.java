@@ -39,7 +39,7 @@ public final class ExceptionReport {
 
     static {
         define(Code.MISSING_COST_BASIS, "Missing purchase price",
-                "Per-share purchase price (unit cost) and acquired date from the prior custodian's cost-basis records.");
+                "Per-share purchase price (unit cost) for the lot from the prior custodian's cost-basis records.");
         define(Code.COST_BASIS_PRECISION, "Sub-cent cost",
                 "The custodian-confirmed per-share purchase price for the lot with at most 2 decimals (the converter reads only unit_cost and will not round it), or a decision on how to carry the lot if its true cost has sub-cent precision.");
         define(Code.MISSING_SYMBOL, "No ticker",
