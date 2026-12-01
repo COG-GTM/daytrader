@@ -157,8 +157,10 @@ public final class ExceptionReport {
 
     private static void escape(String text, StringBuilder out) {
         for (char c : text.toCharArray()) {
-            if (c == '\r' || c == '\n') {
-                out.append(' ');
+            if (c == '\r') {
+                out.append('\u240D');
+            } else if (c == '\n') {
+                out.append('\u240A');
             } else {
                 if (MARKDOWN_ACTIVE.indexOf(c) >= 0) {
                     out.append('\\');

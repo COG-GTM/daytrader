@@ -125,10 +125,10 @@ class ExceptionReportTest {
     }
 
     @Test
-    void cellsEscapePipesAndNewlines() {
+    void cellsEscapePipesAndShowNewlines() {
         ConversionException e = new ConversionException(Code.INVALID_FIELD, "SRA-1", "holdings.csv:2", "", "bad | value\nhere");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
-        assertTrue(md.contains("| SRA-1 | - | `holdings.csv:2` | bad \\| value here |"), md);
+        assertTrue(md.contains("| SRA-1 | - | `holdings.csv:2` | bad \\| value\u240Ahere |"), md);
         assertTrue(md.contains("raised 1 exception."));
     }
 
