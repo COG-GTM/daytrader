@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -328,6 +329,18 @@ class SummitRidgeFieldMapTest {
                 + "SRA-1,X,DEF,DEF,5,-1.00,01/02/2020,,\n", ONE_CASH);
         assertEquals(Arrays.asList("SRA-1 ABC holdings.csv:2", "SRA-1 DEF holdings.csv:3"), keys(r.getExceptions(Code.INVALID_FIELD)));
         assertTrue(r.getAccount("SRA-1").getHoldings().isEmpty());
+    }
+
+    @Test
+    void futureOpenDateIsAnException() throws IOException {
+        Clock clock = Clock.fixed(ZonedDateTime.of(2026, 12, 1, 9, 0, 0, 0, SummitRidgeFieldMap.SOURCE_ZONE).toInstant(), SummitRidgeFieldMap.SOURCE_ZONE);
+        SummitRidgeExport export = SummitRidgeExport.read(new StringReader(ACCOUNTS_HEADER
+                + "SRA-1,A,INDIVIDUAL,SR01,12/01/2026,,1 Main St,ACTIVE\n" + "SRA-2,B,INDIVIDUAL,SR01,12/02/2026,,1 Main St,ACTIVE\n"),
+                new StringReader(HOLDINGS_HEADER), new StringReader(CASH_HEADER + "SRA-1,CORE,1.00,11/27/2026\n"));
+        ConversionResult r = new SummitRidgeFieldMap(clock).map(export);
+        assertNotNull(r.getAccount("SRA-1"));
+        assertNull(r.getAccount("SRA-2"));
+        assertEquals(Arrays.asList("SRA-2  accounts.csv:3"), keys(r.getExceptions(Code.INVALID_FIELD)));
     }
 
     private static ConversionResult map(String accounts, String holdings, String cash) throws IOException {

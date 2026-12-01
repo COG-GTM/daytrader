@@ -23,7 +23,7 @@ Tests: `SummitRidgeFieldMapTest` (`mvn test`)
 | `registration_name` | `ACCOUNTPROFILEEJB.FULLNAME` | Copied; blank rejects the account |
 | `mailing_address` | `ACCOUNTPROFILEEJB.ADDRESS` | Copied; blank rejects the account |
 | `email` | `ACCOUNTPROFILEEJB.EMAIL` | Copied; blank stays null, a malformed address rejects the account |
-| `open_date` (MM/dd/yyyy) | `ACCOUNTEJB.CREATIONDATE` | Midnight America/New_York; unparseable date is an exception |
+| `open_date` (MM/dd/yyyy) | `ACCOUNTEJB.CREATIONDATE` | Midnight America/New_York; an unparseable or future date rejects the account |
 | (none) | `ACCOUNTEJB.LOGINCOUNT`, `LOGOUTCOUNT` | 0 |
 | (none) | `ACCOUNTEJB.LASTLOGIN` | Null |
 | (none) | `ACCOUNTPROFILEEJB.PASSWD`, `CREDITCARD` | Null; credentials are not migrated |

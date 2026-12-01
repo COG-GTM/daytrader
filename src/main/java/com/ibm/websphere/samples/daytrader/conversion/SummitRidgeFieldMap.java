@@ -16,6 +16,7 @@
 package com.ibm.websphere.samples.daytrader.conversion;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -59,6 +60,16 @@ public final class SummitRidgeFieldMap {
     /** One local part, one @, and a dotted domain, with no spaces. */
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
 
+    private final Clock clock;
+
+    public SummitRidgeFieldMap() {
+        this(Clock.system(SOURCE_ZONE));
+    }
+
+    SummitRidgeFieldMap(Clock clock) {
+        this.clock = clock;
+    }
+
     public ConversionResult map(SummitRidgeExport export) {
         List<ConversionException> exceptions = new ArrayList<ConversionException>();
         Map<String, MappedAccount> accounts = new LinkedHashMap<String, MappedAccount>();
@@ -99,6 +110,10 @@ public final class SummitRidgeFieldMap {
         }
         Date openDate = parseDate(row, "open_date", exceptions, "");
         if (openDate == null) {
+            return null;
+        }
+        if (openDate.toInstant().isAfter(clock.instant())) {
+            exceptions.add(exception(Code.INVALID_FIELD, row, "", "open_date '" + row.get("open_date") + "' is in the future"));
             return null;
         }
 
