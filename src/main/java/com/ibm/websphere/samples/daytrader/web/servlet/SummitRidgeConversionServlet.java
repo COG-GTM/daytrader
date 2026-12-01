@@ -107,8 +107,10 @@ public class SummitRidgeConversionServlet extends HttpServlet {
                 conn.close();
             }
         } catch (SQLException e) {
-            if (String.valueOf(e.getMessage()).startsWith("Refusing to load")) {
-                // An expected refusal (e.g. already loaded): one line, so repeat requests cannot flood the log with stack traces.
+            // A refusal, or a duplicate key from a concurrent first load (SQLState class 23), is a conflict; anything else is a failure.
+            boolean conflict = String.valueOf(e.getMessage()).startsWith("Refusing to load") || String.valueOf(e.getSQLState()).startsWith("23");
+            if (conflict) {
+                // One line, so repeat requests cannot flood the log with stack traces.
                 Log.log("SummitRidgeConversionServlet: Summit Ridge sample load refused: " + e.getMessage());
                 resp.sendError(HttpServletResponse.SC_CONFLICT, "The Summit Ridge sample was not loaded; it may already be loaded. See the server log.");
             } else {
