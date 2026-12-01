@@ -50,7 +50,7 @@ public final class ExceptionReport {
         define(Code.COST_BASIS_PRECISION, "Sub-cent cost",
                 "The custodian-confirmed per-share purchase price for the lot with at most 2 decimals (the converter reads only unit_cost and will not round it), or a decision on how to carry the lot if its true cost has sub-cent precision.");
         define(Code.MISSING_SYMBOL, "No ticker",
-                "The AdviceWorks symbol to carry this CUSIP under, or a decision to hold it outside AdviceWorks.");
+                "The AdviceWorks symbol to carry this security under (identified by the CUSIP and description in the issue; if the CUSIP is blank too, a custodian identifier for it first), or a decision to hold it outside AdviceWorks.");
         define(Code.INVALID_QUANTITY, "Zero or invalid shares",
                 "Custodian-confirmed share quantity, or confirmation the position is closed and should not convert; if the confirmed quantity cannot be stored exactly, a decision on how to carry the position (the converter will not round it).");
         define(Code.ORPHAN_RECORD, "Orphan account",
