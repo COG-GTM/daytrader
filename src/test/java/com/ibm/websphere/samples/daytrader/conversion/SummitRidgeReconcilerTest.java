@@ -203,6 +203,18 @@ class SummitRidgeReconcilerTest {
     }
 
     @Test
+    void paddedAccountIdIsNotTheExportAccount() throws Exception {
+        loadSample();
+        execute("update accountejb set profile_userid = 'SRA-100101 ' where profile_userid = 'SRA-100101'");
+        ReconciliationReport shared = reconcile();
+        assertFalse(shared.isReconciled());
+        assertBreak(shared, Measure.ACCOUNTS, "SRA-100101", "", "converted account is not in ACCOUNTEJB");
+        ReconciliationReport dedicated = new SummitRidgeReconciler().reconcile(conn, export, result, true);
+        assertMoney("0", dedicated.getLine(Measure.ACCOUNTS).getDifference());
+        assertTrue(dedicated.getBreaks(Measure.ACCOUNTS).stream().anyMatch(b -> b.getAccountNumber().equals("SRA-100101 ")), dedicated.toString());
+    }
+
+    @Test
     void duplicateLoadedAccountIsABreak() throws Exception {
         loadSample();
         execute("insert into accountejb (accountid, profile_userid, balance, openbalance, logincount, logoutcount) values (900, 'SRA-100101', 0, 0, 0, 0)");
@@ -418,6 +430,13 @@ class SummitRidgeReconcilerTest {
     void breaksShowControlCharactersFromLoadedSymbolsAsQuestionMarks() {
         Break b = new Break(Measure.POSITIONS, "SRA-1", "AAPL\u001b[2K\rRECONCILED", "loaded but not a converted position (1 HOLDINGEJB rows)");
         assertEquals("POSITIONS SRA-1 AAPL?[2K?RECONCILED: loaded but not a converted position (1 HOLDINGEJB rows)", b.toString());
+    }
+
+    @Test
+    void unicodeControlCharactersAreShownAsQuestionMarks() {
+        Break b = new Break(Measure.ACCOUNTS, "uid\u009b2J\u202e\u2028x", "", "detail");
+        assertEquals("ACCOUNTS uid?2J??x: detail", b.toString());
+        assertThrows(IllegalArgumentException.class, () -> TestDatabase.checkPath("target/db\u009b2J"));
     }
 
     @Test

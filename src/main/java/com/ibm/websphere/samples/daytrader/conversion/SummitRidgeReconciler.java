@@ -314,13 +314,17 @@ public final class SummitRidgeReconciler {
     private static Map<String, LoadedAccount> readAccounts(Connection conn, Set<String> accountNumbers, Map<String, Position> loadedPositions) throws SQLException {
         Map<String, LoadedAccount> accounts = new LinkedHashMap<String, LoadedAccount>();
         PreparedStatement accountStmt = conn.prepareStatement("select a.accountid, a.balance, a.openbalance, "
-                + "(select count(*) from accountprofileejb p where p.userid = a.profile_userid) from accountejb a where a.profile_userid = ? order by a.accountid");
+                + "(select count(*) from accountprofileejb p where p.userid = a.profile_userid), a.profile_userid from accountejb a where a.profile_userid = ? order by a.accountid");
         PreparedStatement holdingStmt = conn.prepareStatement("select quote_symbol, quantity, purchaseprice, purchasedate from holdingejb where account_accountid = ? order by holdingid");
         try {
             for (String accountNumber : accountNumbers) {
                 accountStmt.setString(1, accountNumber);
                 ResultSet rs = accountStmt.executeQuery();
                 while (rs.next()) {
+                    // SQL ignores trailing spaces in '='; a padded ID is not this account.
+                    if (!accountNumber.equals(rs.getString(5))) {
+                        continue;
+                    }
                     LoadedAccount account = accounts.get(accountNumber);
                     if (account == null) {
                         account = new LoadedAccount();
