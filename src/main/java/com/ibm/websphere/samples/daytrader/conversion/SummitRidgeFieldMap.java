@@ -318,7 +318,7 @@ public final class SummitRidgeFieldMap {
         String value = row.get(column);
         try {
             BigDecimal parsed = new BigDecimal(value);
-            if (parsed.scale() > DECIMAL_DIGITS_MAX || parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX) {
+            if (parsed.scale() > DECIMAL_DIGITS_MAX || (long) parsed.precision() - parsed.scale() > DECIMAL_DIGITS_MAX) {
                 exceptions.add(exception(code, row, identifier, column + " '" + value + "' has too many digits"));
                 return null;
             }
