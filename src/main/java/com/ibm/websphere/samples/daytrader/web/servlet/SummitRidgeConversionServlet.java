@@ -105,7 +105,12 @@ public class SummitRidgeConversionServlet extends HttpServlet {
                 conn.close();
             }
         } catch (SQLException e) {
-            Log.error("SummitRidgeConversionServlet: Summit Ridge sample load refused or failed", e);
+            if (String.valueOf(e.getMessage()).startsWith("Refusing to load")) {
+                // An expected refusal (e.g. already loaded): one line, so repeat requests cannot flood the log with stack traces.
+                Log.log("SummitRidgeConversionServlet: Summit Ridge sample load refused: " + e.getMessage());
+            } else {
+                Log.error("SummitRidgeConversionServlet: Summit Ridge sample load failed", e);
+            }
             resp.sendError(HttpServletResponse.SC_CONFLICT, "The Summit Ridge sample could not be loaded; it may already be loaded. See the server log.");
             return;
         }
