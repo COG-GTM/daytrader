@@ -30,6 +30,7 @@ import javax.sql.DataSource;
 
 import com.ibm.websphere.samples.daytrader.conversion.ClientPortfolioPage;
 import com.ibm.websphere.samples.daytrader.conversion.ConversionResult;
+import com.ibm.websphere.samples.daytrader.conversion.ConversionErrorPage;
 import com.ibm.websphere.samples.daytrader.conversion.LoadFailure;
 import com.ibm.websphere.samples.daytrader.conversion.ReconciliationReport;
 import com.ibm.websphere.samples.daytrader.conversion.ScorecardPage;
@@ -83,7 +84,7 @@ public class SummitRidgeConversionServlet extends HttpServlet {
             }
         } catch (SQLException e) {
             Log.error("SummitRidgeConversionServlet: Summit Ridge conversion page failed", e);
-            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The conversion page could not be read. See the server log.");
+            fail(req, resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The conversion page could not be read. See the server log.");
             return;
         }
         if (html == null) {
@@ -111,10 +112,10 @@ public class SummitRidgeConversionServlet extends HttpServlet {
             if (LoadFailure.isConflict(e, () -> sampleLoaded(result))) {
                 // One line, so repeat requests cannot flood the log with stack traces.
                 Log.log("SummitRidgeConversionServlet: Summit Ridge sample load refused: " + e.getMessage());
-                resp.sendError(HttpServletResponse.SC_CONFLICT, "The Summit Ridge sample was not loaded; it may already be loaded. See the server log.");
+                fail(req, resp, HttpServletResponse.SC_CONFLICT, "The Summit Ridge sample was not loaded; it may already be loaded. See the server log.");
             } else {
                 Log.error("SummitRidgeConversionServlet: Summit Ridge sample load failed", e);
-                resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The Summit Ridge sample load failed. See the server log.");
+                fail(req, resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The Summit Ridge sample load failed. See the server log.");
             }
             return;
         }
@@ -132,6 +133,12 @@ public class SummitRidgeConversionServlet extends HttpServlet {
         } catch (SQLException e) {
             return false;
         }
+    }
+
+    /** Written here rather than with sendError, which would hand a 500 to error.jsp without the exception it reads. */
+    private static void fail(HttpServletRequest req, HttpServletResponse resp, int status, String message) throws IOException {
+        resp.setStatus(status);
+        write(resp, ConversionErrorPage.render("Summit Ridge conversion error", message, req.getContextPath() + "/conversion/scorecard"));
     }
 
     private static void write(HttpServletResponse resp, String html) throws IOException {
