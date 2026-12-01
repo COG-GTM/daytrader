@@ -39,8 +39,8 @@ public final class ExceptionReport {
     /** Characters that would otherwise render source text as emphasis, links, HTML or table syntax. */
     private static final String MARKDOWN_ACTIVE = "\\`*_[]<>~|&";
 
-    /** Text that GFM autolinks even when escaped; shown as a code span so it is never clickable. */
-    private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|(?<![\\w.+-])[\\w.+-]++@[\\w-]++\\.[\\w.-]+");
+    /** Text that GFM autolinks even when escaped (URLs, and any word containing @); shown as a code span so it is never clickable. */
+    private static final Pattern AUTOLINK = Pattern.compile("(?i)(?:https?://|ftp://|www\\.)\\S+|(?<!\\S)\\S*@\\S*");
 
     static {
         define(Code.MISSING_COST_BASIS, "Missing purchase price",

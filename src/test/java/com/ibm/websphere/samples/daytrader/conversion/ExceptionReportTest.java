@@ -162,9 +162,9 @@ class ExceptionReportTest {
     @Test
     void bareLinksAndEmailsAreNeverClickable() {
         ConversionException e = new ConversionException(Code.MISSING_SYMBOL, "SRA-4", "holdings.csv:5", "",
-                "no ticker for CUSIP 2 (see www.evil.example or https://evil.example/a|b or ops@evil.example or http://x/`y`)");
+                "no ticker for CUSIP 2 (see www.evil.example or https://evil.example/a|b or ops@evil.example or a@x.com+b@evil.example or http://x/`y`)");
         String md = new ExceptionReport(Collections.singletonList(e)).toMarkdown();
-        assertTrue(md.contains("see `www.evil.example` or `https://evil.example/a\\|b` or `ops@evil.example` or ``http://x/`y`)``"), md);
+        assertTrue(md.contains("see `www.evil.example` or `https://evil.example/a\\|b` or `ops@evil.example` or `a@x.com+b@evil.example` or ``http://x/`y`)``"), md);
     }
 
     @Test
