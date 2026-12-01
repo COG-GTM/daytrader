@@ -240,7 +240,6 @@ public final class SummitRidgeFieldMap {
         account.addHolding(new MappedHolding(row.location(), cusip, holding, optionalDecimal(row.get("market_price")), optionalDecimal(row.get("market_value"))));
     }
 
-    private static final String ACCOUNTS = SummitRidgeExport.ACCOUNTS_FILE + ":";
 
     private static ConversionException unmappedAccount(Row row, String identifier, Set<String> sourceAccounts, String record) {
         if (sourceAccounts.contains(row.get("account_number"))) {
