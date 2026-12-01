@@ -239,7 +239,7 @@ public final class ReconciliationReport {
         if (!breaks.isEmpty()) {
             text.append("\nBreaks:\n");
             for (Break b : breaks) {
-                text.append("  ").append(b).append('\n');
+                text.append("  ").append(markdown(b.toString())).append('\n');
             }
         }
         text.append("\nExceptions held out (not breaks):\n\n");
@@ -258,7 +258,12 @@ public final class ReconciliationReport {
 
     /** Export values can hold pipes or line breaks; escape them so each exception stays one Markdown row. */
     private static String cell(String value) {
-        return value == null ? "" : printable(value.replace("|", "\\|").replaceAll("[\r\n]+", " "));
+        return value == null ? "" : markdown(value.replaceAll("[\r\n]+", " "));
+    }
+
+    /** Escapes Markdown link, image and HTML syntax (and pipes) so exported or loaded text renders as text. */
+    private static String markdown(String value) {
+        return printable(value.replaceAll("([\\\\\\[\\]()<>`!|])", "\\\\$1"));
     }
 
     /** Loaded or exported values can hold terminal control characters; show them as '?' so they cannot rewrite the report. */

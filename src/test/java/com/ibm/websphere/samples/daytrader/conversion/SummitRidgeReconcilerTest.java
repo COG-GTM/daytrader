@@ -28,6 +28,8 @@ import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -169,6 +171,19 @@ class SummitRidgeReconcilerTest {
         ReconciliationReport report = reconcile();
         assertMoney("1", report.getLine(Measure.ACCOUNTS).getDifference());
         assertBreak(report, Measure.ACCOUNTS, "SRA-100999", "", "loaded but not a converted account");
+    }
+
+    @Test
+    void dedicatedDatabaseBreaksOnAccountsOutsideTheExportAndHoldingsWithoutAnAccount() throws Exception {
+        loadSample();
+        execute("insert into accountprofileejb (userid) values ('uid:0')");
+        execute("insert into accountejb (accountid, profile_userid, balance, openbalance, logincount, logoutcount) values (900, 'uid:0', 0, 0, 0, 0)");
+        execute("insert into holdingejb (holdingid, account_accountid, quote_symbol, quantity, purchaseprice) values (900, 999, 'IBM', 1, 1.00)");
+        assertTrue(reconcile().isReconciled(), "export-scoped reconciliation ignores rows outside the export");
+        ReconciliationReport report = new SummitRidgeReconciler().reconcile(conn, export, result, true);
+        assertFalse(report.isReconciled());
+        assertBreak(report, Measure.ACCOUNTS, "uid:0", "", "ACCOUNTEJB 900 is in the conversion database but not in the export");
+        assertBreak(report, Measure.POSITIONS, "ACCOUNTEJB 999", "IBM", "HOLDINGEJB 900 has no account");
     }
 
     @Test
@@ -329,6 +344,19 @@ class SummitRidgeReconcilerTest {
         assertNull(SummitRidgeReconciler.decimal("1e2147483647"));
         assertNull(SummitRidgeReconciler.decimal("1e999999999"));
         assertEquals(0, new BigDecimal("12.5").compareTo(SummitRidgeReconciler.decimal("12.50")));
+    }
+
+    @Test
+    void markdownLinkSyntaxInDataIsEscaped() {
+        HeldOut link = new HeldOut(new ConversionException(Code.MISSING_SYMBOL, "[SRA-1](https://evil.example)", "![x](y)", "<b>holdings.csv</b>:2", "test"));
+        ReconciliationReport report = new ReconciliationReport(new EnumMap<Measure, Line>(Measure.class),
+                Collections.singletonList(new Break(Measure.POSITIONS, "[SRA-1](https://evil.example)", "AAPL", "detail")),
+                Collections.singletonList(link));
+        String text = report.toString();
+        assertFalse(text.contains("[SRA-1](https"), text);
+        assertTrue(text.contains("\\[SRA-1\\]\\(https://evil.example\\)"), text);
+        assertTrue(text.contains("\\!\\[x\\]\\(y\\)"), text);
+        assertTrue(text.contains("\\<b\\>holdings.csv\\</b\\>:2"), text);
     }
 
     @Test

@@ -20,6 +20,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -61,6 +62,15 @@ public final class SummitRidgeReconciler {
     private static final int DECIMAL_DIGITS_MAX = 32;
 
     public ReconciliationReport reconcile(Connection conn, SummitRidgeExport export, ConversionResult result) throws SQLException {
+        return reconcile(conn, export, result, false);
+    }
+
+    /**
+     * With {@code dedicatedDatabase}, the database holds only this conversion, so any account outside the export and any
+     * holding without an account is a break too; otherwise loaded rows are checked only within the export's accounts.
+     */
+    public ReconciliationReport reconcile(Connection conn, SummitRidgeExport export, ConversionResult result, boolean dedicatedDatabase)
+            throws SQLException {
         Map<String, HeldOut> heldOutByLocation = new LinkedHashMap<String, HeldOut>();
         List<HeldOut> heldOut = new ArrayList<HeldOut>();
         for (ConversionException exception : result.getExceptions()) {
@@ -207,6 +217,9 @@ public final class SummitRidgeReconciler {
         lines.put(Measure.POSITIONS, new Line(Measure.POSITIONS, BigDecimal.valueOf(source.positions), BigDecimal.valueOf(held.positions), BigDecimal.valueOf(loaded.positions)));
         lines.put(Measure.MARKET_VALUE, new Line(Measure.MARKET_VALUE, source.marketValue, held.marketValue, loaded.marketValue));
         lines.put(Measure.CASH, new Line(Measure.CASH, source.cash, held.cash, loaded.cash));
+        if (dedicatedDatabase) {
+            addRowsOutsideExport(conn, accountNumbers, breaks);
+        }
         return new ReconciliationReport(lines, breaks, heldOut);
     }
 
@@ -236,6 +249,30 @@ public final class SummitRidgeReconciler {
             breaks.add(new Break(Measure.MARKET_VALUE, any.accountNumber, any.symbol, "loaded " + Measure.MARKET_VALUE.format(actual.marketValue) + ", source "
                     + Measure.MARKET_VALUE.format(expected.marketValue)
                     + (actual.unvaluedLots > 0 ? " (partial: " + actual.unvaluedLots + " loaded lot(s) without a market_price left out)" : "")));
+        }
+    }
+
+    private static void addRowsOutsideExport(Connection conn, Set<String> accountNumbers, List<Break> breaks) throws SQLException {
+        Statement stmt = conn.createStatement();
+        try {
+            ResultSet rs = stmt.executeQuery("select accountid, profile_userid from accountejb order by accountid");
+            while (rs.next()) {
+                String userId = rs.getString(2);
+                if (userId == null || !accountNumbers.contains(userId)) {
+                    breaks.add(new Break(Measure.ACCOUNTS, String.valueOf(userId), "",
+                            "ACCOUNTEJB " + rs.getInt(1) + " is in the conversion database but not in the export"));
+                }
+            }
+            rs.close();
+            rs = stmt.executeQuery("select h.holdingid, h.account_accountid, h.quote_symbol from holdingejb h "
+                    + "where not exists (select 1 from accountejb a where a.accountid = h.account_accountid) order by h.holdingid");
+            while (rs.next()) {
+                breaks.add(new Break(Measure.POSITIONS, "ACCOUNTEJB " + rs.getString(2), String.valueOf(rs.getString(3)),
+                        "HOLDINGEJB " + rs.getInt(1) + " has no account"));
+            }
+            rs.close();
+        } finally {
+            stmt.close();
         }
     }
 

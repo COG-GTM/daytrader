@@ -38,7 +38,7 @@ public final class SummitRidgeReconciliationRun {
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0) {
-            TestDatabase.url(Paths.get(args[0]));
+            TestDatabase.checkPath(args[0]);
         }
         Path directory = Paths.get(args.length > 0 ? args[0] : "target/summit-ridge-testdb");
         SummitRidgeExport export = SummitRidgeExport.readSample();
@@ -53,7 +53,7 @@ public final class SummitRidgeReconciliationRun {
             if (loadedNow) {
                 new SummitRidgeLoader().load(conn, result);
             }
-            report = new SummitRidgeReconciler().reconcile(conn, export, result);
+            report = new SummitRidgeReconciler().reconcile(conn, export, result, true);
         } finally {
             conn.close();
             shutdown();

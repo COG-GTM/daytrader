@@ -63,10 +63,15 @@ final class TestDatabase {
     /** Derby reads ';' in a URL as the start of attributes (e.g. restoreFrom), so a path must not contain one; nor control characters, which would print as console output. */
     static String url(Path directory) {
         String path = directory.toAbsolutePath().toString();
+        checkPath(path);
+        return "jdbc:derby:" + path;
+    }
+
+    /** Checked on the raw string too, before Paths.get, whose own error would echo the path unescaped. */
+    static void checkPath(String path) {
         if (path.indexOf(';') >= 0 || CONTROL.matcher(path).find()) {
             throw new IllegalArgumentException("Database path must not contain ';' or control characters: " + printable(path));
         }
-        return "jdbc:derby:" + path;
     }
 
     static void drop(String name) {
