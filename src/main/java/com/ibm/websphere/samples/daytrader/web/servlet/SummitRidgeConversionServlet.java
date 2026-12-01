@@ -79,7 +79,9 @@ public class SummitRidgeConversionServlet extends HttpServlet {
                 html = null;
             }
         } catch (SQLException e) {
-            throw new ServletException("Summit Ridge conversion page failed", e);
+            Log.error("SummitRidgeConversionServlet: Summit Ridge conversion page failed", e);
+            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The conversion page could not be read. See the server log.");
+            return;
         }
         if (html == null) {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
