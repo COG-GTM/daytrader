@@ -199,6 +199,8 @@ class ExceptionReportTest {
                 && preamble.contains("Regenerate with:")
                 && preamble.contains("com.ibm.websphere.samples.daytrader.conversion.ExceptionReport"),
                 "the report must keep its title and regeneration instructions");
+        assertFalse(preamble.contains("field map raised") || preamble.contains("\n|"),
+                "only the title and regeneration instructions may precede the generated report");
         assertTrue(preamble.split("\n```", -1).length % 2 == 1,
                 "every code fence before the generated report must be closed");
     }
