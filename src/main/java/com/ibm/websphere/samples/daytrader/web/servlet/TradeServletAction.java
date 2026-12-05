@@ -464,7 +464,11 @@ public class TradeServletAction implements Serializable {
         Iterator<?> it = holdingDataBeans.iterator();
         while (it.hasNext()) {
           HoldingDataBean holdingData = (HoldingDataBean) it.next();
-          QuoteDataBean quoteData = tAction.getQuote(holdingData.getQuoteID());
+          // EJB3 holdings arrive with their quote eagerly loaded; JDBC holdings carry only the symbol.
+          QuoteDataBean quoteData = holdingData.getQuote();
+          if (quoteData == null) {
+            quoteData = tAction.getQuote(holdingData.getQuoteID());
+          }
           quoteDataBeans.add(quoteData);
         }
       } else {

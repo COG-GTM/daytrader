@@ -88,7 +88,11 @@ public class PortfolioJSF {
 
         while (it.hasNext()) {
           HoldingDataBean holdingData = (HoldingDataBean) it.next();
-          QuoteDataBean quoteData = tradeAction.getQuote(holdingData.getQuoteID());
+          // EJB3 holdings arrive with their quote eagerly loaded; JDBC holdings carry only the symbol.
+          QuoteDataBean quoteData = holdingData.getQuote();
+          if (quoteData == null) {
+            quoteData = tradeAction.getQuote(holdingData.getQuoteID());
+          }
 
           BigDecimal basis = holdingData.getPurchasePrice().multiply(new BigDecimal(holdingData.getQuantity()));
           BigDecimal marketValue = quoteData.getPrice().multiply(new BigDecimal(holdingData.getQuantity()));
