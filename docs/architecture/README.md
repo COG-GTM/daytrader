@@ -40,8 +40,8 @@ All under `src/main/java/com/ibm/websphere/samples/daytrader/web` and `src/main/
 |---|---|---|
 | `TradeAppServlet` + `OrdersAlertFilter` | `/app?action=...` | JSP user interface: login, home, portfolio, quotes, buy, sell, account. `TradeServletAction` runs each action and forwards to a JSP. The filter shows closed-order alerts. |
 | JSF (`*.faces`) + `JSFLoginFilter` | `/index.faces`, `/portfolio.faces`, ... | The same user interface in JSF (MyFaces, from the Liberty `jsf-2.3` feature), backed by the `web/jsf/*JSF` beans |
-| `TradeScenarioServlet` | `/scenario` | Picks a random user action per request; used for load generation |
-| `TradeConfigServlet` | `/config` | Shows the runtime mode (read only), edits the other settings, database (re)create and (re)populate, statistics reset |
+| `TradeScenarioServlet` | `/scenario` | Load generation: logs in a random user when the session has none, then runs the `action` parameter if given, else a random trade action |
+| `TradeConfigServlet` | `/config` | Shows the runtime mode (read only), edits the other settings, database (re)create and (re)populate, statistics reset (which also deletes `ru:` registered users with their orders and holdings, cancelled orders and orphaned rows) |
 | JAX-RS (`jaxrs` package) | `/rest/quotes/{symbols}`, `/rest/broadcastevents` | JSON quotes; a server-sent event stream of recent quote price changes (first event is the plain text `welcome!` when there are none yet) |
 | `MarketSummaryWebSocket` | `/marketsummary` | Pushes the market summary and quote price changes to the browser |
 | Primitives (`web/prims`, `Ping*` pages) | `/servlet/Ping*`, `/drive/*`, ... | Single-feature micro benchmarks (servlet, JSP, JSF, CDI, EJB, JAX-RS, WebSocket, HTTP/2) |
@@ -74,7 +74,7 @@ Orders are completed according to the order processing mode:
 - **Async_2-Phase**: sent to `jms/TradeBrokerQueue`; `mdb/DTBroker3MDB` selects the `TradeServices`
   implementation for the runtime mode and calls its `completeOrder`.
 
-Every completed order moves the quote price. When `publishQuotePriceChange` is on, the new price is also sent to
+Every completed order updates the quote price by a random factor (which can be 1.00). When `publishQuotePriceChange` is on, the new price is also sent to
 `jms/TradeStreamerTopic` (read by `mdb/DTStreamer3MDB`, which only keeps timing statistics). Whether or not that is
 on, the quote is offered to `RecentQuotePriceChangeList`, which stores it and fires an event only when its symbol
 number is within `listQuotePriceChangeFrequency` percent of `MAX_QUOTES`; other quotes never appear in the SSE or
@@ -110,7 +110,7 @@ ConversionResult
 ```
 
 - A file that cannot be parsed (missing or empty file, wrong column count, malformed quoting) makes
-  `read` / `readSample` throw `IOException` with the file and line; no `ConversionResult` is produced.
+  `read` / `readSample` throw `IOException` naming the file (and the line, for row and quoting errors); no `ConversionResult` is produced.
 - Money stays an exact `BigDecimal`. A value that would need guessing, a default or rounding becomes a
   `ConversionException`. A bad account or holding row is left out of the result; a missing, invalid or
   too-large cash total keeps the account but leaves its balance unset.
