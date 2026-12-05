@@ -39,7 +39,7 @@ All under `src/main/java/com/ibm/websphere/samples/daytrader/web` and `src/main/
 | Entry point | Path | What it does |
 |---|---|---|
 | `TradeAppServlet` + `OrdersAlertFilter` | `/app?action=...` | JSP user interface: login, home, portfolio, quotes, buy, sell, account. `TradeServletAction` runs each action and forwards to a JSP. The filter shows closed-order alerts. |
-| JSF (`*.faces`) + `JSFLoginFilter` | `/index.faces`, `/portfolio.faces`, ... | The same user interface in JSF (Mojarra), backed by the `web/jsf/*JSF` beans |
+| JSF (`*.faces`) + `JSFLoginFilter` | `/index.faces`, `/portfolio.faces`, ... | The same user interface in JSF (MyFaces, from the Liberty `jsf-2.3` feature), backed by the `web/jsf/*JSF` beans |
 | `TradeScenarioServlet` | `/scenario` | Picks a random user action per request; used for load generation |
 | `TradeConfigServlet` | `/config` | Shows the runtime mode (read only), edits the other settings, database (re)create and (re)populate, statistics reset |
 | JAX-RS (`jaxrs` package) | `/rest/quotes/{symbols}`, `/rest/broadcastevents` | JSON quotes; a server-sent event stream of recent quote price changes (first event is the plain text `welcome!` when there are none yet) |
@@ -69,13 +69,16 @@ Orders are completed according to the order processing mode:
 - **Async**: handed to a managed executor. `TradeSLSBBean` and `TradeDirect` use `AsyncScheduledOrderSubmitter` /
   `AsyncOrderSubmitter`; in Session to Direct mode `DirectSLSBBean` submits through its own
   `AsyncScheduledOrderSubmitter` and `TradeDirect` skips its executor.
-- **Async_2-Phase**: sent to `jms/TradeBrokerQueue`; `mdb/DTBroker3MDB` completes the order.
+- **Async_2-Phase**: sent to `jms/TradeBrokerQueue`; `mdb/DTBroker3MDB` selects the `TradeServices`
+  implementation for the runtime mode and calls its `completeOrder`.
 
 Every completed order moves the quote price. When `publishQuotePriceChange` is on, the new price is also sent to
 `jms/TradeStreamerTopic` (read by `mdb/DTStreamer3MDB`, which only keeps timing statistics). Whether or not that is
 on, the quote goes to `RecentQuotePriceChangeList`, which keeps it and fires an event when its symbol number is
 within `listQuotePriceChangeFrequency` percent of `MAX_QUOTES`. That list and `MarketSummarySingleton` fire CDI async events
 (`QuotePriceChange`, `MarketSummaryUpdate`) that `MarketSummaryWebSocket` forwards to connected clients.
+`MarketSummarySingleton` refreshes and pushes the market summary every 20 seconds only in Full EJB3 mode; in the
+other modes a client still gets a summary when it asks for one over the WebSocket.
 
 ## Data tier
 
@@ -91,13 +94,15 @@ target system "AdviceWorks", and the sample export is fictional.
 
 ```
 accounts.csv, holdings.csv, cash.csv
-        |  SummitRidgeExport.read(...) / readSample()   RFC 4180 parsing, values kept as text
+        |  SummitRidgeExport.read(...) / readSample()   RFC 4180 parsing, fields trimmed, kept as text
         v
 SummitRidgeFieldMap.map(export)                          typing and validation
         |
-        +--> ConversionResult      MappedAccount (AccountDataBean + AccountProfileDataBean)
-        |                          MappedHolding (HoldingDataBean + CUSIP and market values)
-        +--> ConversionException   code, account, security, file:line, detail
+        v
+ConversionResult
+        getAccounts()    MappedAccount (AccountDataBean + AccountProfileDataBean)
+        getHoldings()    MappedHolding (HoldingDataBean + CUSIP and market values)
+        getExceptions()  ConversionException: code, account, security, file:line, detail
 ```
 
 - Money stays an exact `BigDecimal`. A value that would need guessing, a default or rounding becomes a

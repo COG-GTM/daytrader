@@ -37,7 +37,7 @@ digraph daytrader {
     s2d    [label="DirectSLSBBean\nSession to Direct\n(stateless EJB around TradeDirect)"];
     direct [label="TradeDirect\nDirect (JDBC)"];
     asyncx [label="Async order submitters\n(managed executors, Async mode)"];
-    mss    [label="MarketSummarySingleton\nRecentQuotePriceChangeList\n(fire CDI async events)"];
+    mss    [label="MarketSummarySingleton (summary push: Full EJB3 only)\nRecentQuotePriceChangeList\n(fire CDI async events)"];
     {rank=same; ejb3; s2d; direct;}
   }
 
@@ -55,12 +55,11 @@ digraph daytrader {
   subgraph cluster_conv {
     label="Conversion step  (package conversion; not called by the running app)"; style="rounded,dashed,filled"; fillcolor="#f3e8fd"; color="#8e44ad";
     csv    [shape=note, label="Summit Ridge export (fictional)\nsrc/main/resources/conversion/summit-ridge/\naccounts.csv, holdings.csv, cash.csv"];
-    export [label="SummitRidgeExport\nRFC 4180 CSV reader, keeps raw values"];
+    export [label="SummitRidgeExport\nRFC 4180 CSV reader, trims fields, keeps text"];
     fmap   [label="SummitRidgeFieldMap\ntyping + validation, exact BigDecimal"];
-    result [label="ConversionResult\nAccountDataBean, AccountProfileDataBean,\nHoldingDataBean (generated keys left unset)"];
-    exc    [label="ConversionException list\ncode + file:line for operations"];
+    result [label="ConversionResult\naccounts: AccountDataBean, AccountProfileDataBean\nholdings: HoldingDataBean (generated keys left unset)"];
+    exc    [label="getExceptions(): ConversionException list\ncode + file:line for operations"];
     tests  [label="SummitRidgeFieldMapTest\n(mvn test)", fillcolor="#fafafa"];
-    {rank=same; result; exc;}
   }
 
   browser -> servlet; browser -> jsf; browser -> ws [style=dashed, label="market summary"];
@@ -76,11 +75,12 @@ digraph daytrader {
 
   ejb3 -> asyncx [label="Async"]; direct -> asyncx; s2d -> asyncx;
   ejb3 -> bq [label="queueOrder"]; direct -> bq;
-  ejb3 -> st [label="quote price change\n(if publishing on)"]; direct -> st;
+  ejb3 -> st [label="quote price change\n(if publishing on)"]; direct -> st [label="(if publishing on)"];
   ejb3 -> db [label="JPA"]; direct -> db [label="JDBC"];
-  bq -> db [label="complete order", style=dashed];
+  bq -> svc [label="DTBroker3MDB:\ncompleteOrder", style=dashed, constraint=false];
+  bq -> db [style=invis]; st -> db [style=invis];
 
-  csv -> export -> fmap; fmap -> result; fmap -> exc;
+  csv -> export -> fmap; fmap -> result; result -> exc [arrowhead=diamond];
   tests -> fmap [style=dotted, arrowhead=none];
   result -> db [style=dashed, color="#8e44ad", fontcolor="#8e44ad", label="loader not on main\n(open PR #2)"];
 }
