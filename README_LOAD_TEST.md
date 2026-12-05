@@ -22,7 +22,7 @@ mvn clean package
 ```
 * Copy target/io.openliberty.sample.daytrader8.war to <OPENLIBERTY_HOME>/usr/servers/defaultServer/apps
 * Copy src/main/liberty/config/server.xml_db2 to <OPENLIBERTY_HOME>/usr/servers/defaultServer/server.xml  (overwrite)
-* Copy db2 jars from the DB2 Machine to <OPENLIBERTY_HOME>/usr/shared/db2jars
+* Copy db2 jars from the DB2 Machine to <OPENLIBERTY_HOME>/usr/shared/resources/db2jars
 ```
 db2jcc4.jar
 db2jcc_license_cu.jar
