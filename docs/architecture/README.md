@@ -52,7 +52,8 @@ or without the WebSocket.
 ## Business tier
 
 The trading entry points (JSP, JSF, `/scenario`, `/rest/quotes`) call the `TradeServices` interface;
-`/rest/broadcastevents` and the WebSocket read `RecentQuotePriceChangeList` and the CDI events directly. The implementation is chosen with a CDI
+`/rest/broadcastevents` reads `RecentQuotePriceChangeList` directly, and the WebSocket reads that list for quotes but
+fetches the market summary through `TradeServices.getMarketSummary()`. The implementation is chosen with a CDI
 `@RuntimeMode` qualifier from the runtime mode in `TradeConfig`. That mode is set once at startup by
 `TradeWebContextListener`, from the `RUNTIME_MODE` environment variable or `runtimeMode` in
 `daytrader.properties`; `/config` only displays it. `TradeServletAction` is session scoped, so the JSP interface
@@ -108,6 +109,8 @@ ConversionResult
         getExceptions()    ConversionException: code, account, security, file:line, detail
 ```
 
+- A file that cannot be parsed (missing or empty file, wrong column count, malformed quoting) makes
+  `read` / `readSample` throw `IOException` with the file and line; no `ConversionResult` is produced.
 - Money stays an exact `BigDecimal`. A value that would need guessing, a default or rounding becomes a
   `ConversionException`. A bad account or holding row is left out of the result; a missing, invalid or
   too-large cash total keeps the account but leaves its balance unset.

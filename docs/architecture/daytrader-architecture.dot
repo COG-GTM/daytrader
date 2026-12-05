@@ -55,7 +55,7 @@ digraph daytrader {
   subgraph cluster_conv {
     label="Conversion step  (package conversion; not called by the running app)"; style="rounded,dashed,filled"; fillcolor="#f3e8fd"; color="#8e44ad";
     csv    [shape=note, label="Summit Ridge export (fictional)\nsrc/main/resources/conversion/summit-ridge/\naccounts.csv, holdings.csv, cash.csv"];
-    export [label="SummitRidgeExport\nRFC 4180 CSV reader, trims fields, keeps text"];
+    export [label="SummitRidgeExport\nRFC 4180 CSV reader, trims fields, keeps text\n(unparsable file: IOException, no result)"];
     fmap   [label="SummitRidgeFieldMap\ntyping + validation, exact BigDecimal"];
     result [label="ConversionResult\naccounts: AccountDataBean, AccountProfileDataBean,\neach with holdings: HoldingDataBean (generated keys left unset)"];
     exc    [label="getExceptions(): ConversionException list\ncode + file:line for operations"];
@@ -71,7 +71,8 @@ digraph daytrader {
   svc -> ejb3; svc -> s2d; svc -> direct;
   s2d -> direct;
   ws -> mss [dir=back, style=dashed, label="MarketSummaryUpdate,\nQuotePriceChange"];
-  ejb3 -> mss; direct -> ws [style=dashed, label="MarketSummaryUpdate\n(on recalculation)"];
+  ejb3 -> mss; direct -> mss [label="recent quotes"]; direct -> ws [style=dashed, label="MarketSummaryUpdate\n(on recalculation)"];
+  ws -> svc [style=dashed, label="getMarketSummary", constraint=false];
 
   ejb3 -> asyncx [label="Async"]; direct -> asyncx; s2d -> asyncx;
   ejb3 -> bq [label="queueOrder"]; direct -> bq;
