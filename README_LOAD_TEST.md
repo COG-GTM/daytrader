@@ -10,12 +10,13 @@ This readme explains how to setup DB2 and load test the Daytrader 8 application 
 ## Setup Open Liberty 
 
 Build Daytrader8;
-[Download](https://github.com/OpenLiberty/sample.daytrader8/archive/master.zip) or clone this repo - to clone:
+Clone this repo:
 ```
-git clone git@github.com:OpenLiberty/sample.daytrader8.git
+git clone https://github.com/COG-GTM/daytrader.git
+cd daytrader
 ```
 
-From inside the sample.daytrader8 directory, build the application:
+From inside the daytrader directory, build the application:
 ```
 mvn clean package
 ```
