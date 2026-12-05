@@ -23,12 +23,14 @@ runs it on Open Liberty with `src/main/liberty/config/server.xml` at context roo
 | Resource | JNDI name | Provided by |
 |---|---|---|
 | Database | `jdbc/TradeDataSource` | Embedded Derby on the prebuilt database copied from `resources/data/tradedb` to `target/liberty/wlp/usr/shared/resources/data/tradedb` |
-| Order queue | `jms/TradeBrokerQueue` | Liberty embedded messaging engine (`wasJmsServer-1.0`) |
-| Quote topic | `jms/TradeStreamerTopic` | Same messaging engine |
+| Order queue and its connection factory | `jms/TradeBrokerQueue`, `jms/TradeBrokerQCF` | Liberty embedded messaging engine (`wasJmsServer-1.0`) |
+| Quote topic and its connection factory | `jms/TradeStreamerTopic`, `jms/TradeStreamerTCF` | Same messaging engine |
 
 `server.xml_db2` swaps Derby for DB2 (see [README_LOAD_TEST.md](../../README_LOAD_TEST.md)); `Dockerfile` and
-`Dockerfile-db2` package the same WAR on the `open-liberty:full` image. `server.env` sets `MAX_USERS=500` and
-`MAX_QUOTES=1000`, which override the values in `daytrader.properties`.
+`Dockerfile-db2` package the same WAR on the `open-liberty:full` image. For `liberty:run`, `server.env` sets
+`MAX_USERS=500` and `MAX_QUOTES=1000`, which override `maxUsers` / `maxQuotes` in `daytrader.properties`.
+Neither image copies `server.env`: the Derby image sets `MAX_USERS=1000` and `MAX_QUOTES=500` itself, and the DB2
+image uses the `daytrader.properties` values unless you pass the variables in.
 
 ## Web tier
 
@@ -39,8 +41,8 @@ All under `src/main/java/com/ibm/websphere/samples/daytrader/web` and `src/main/
 | `TradeAppServlet` + `OrdersAlertFilter` | `/app?action=...` | JSP user interface: login, home, portfolio, quotes, buy, sell, account. `TradeServletAction` runs each action and forwards to a JSP. The filter shows closed-order alerts. |
 | JSF (`*.faces`) + `JSFLoginFilter` | `/index.faces`, `/portfolio.faces`, ... | The same user interface in JSF (Mojarra), backed by the `web/jsf/*JSF` beans |
 | `TradeScenarioServlet` | `/scenario` | Picks a random user action per request; used for load generation |
-| `TradeConfigServlet` | `/config` | Runtime settings, database (re)create and (re)populate, statistics reset |
-| JAX-RS (`jaxrs` package) | `/rest/quotes/{symbols}`, `/rest/broadcastevents` | JSON quotes and recent quote price changes |
+| `TradeConfigServlet` | `/config` | Shows the runtime mode (read only), edits the other settings, database (re)create and (re)populate, statistics reset |
+| JAX-RS (`jaxrs` package) | `/rest/quotes/{symbols}`, `/rest/broadcastevents` | JSON quotes; a server-sent event stream of recent quote price changes (first event is the plain text `welcome!` when there are none yet) |
 | `MarketSummaryWebSocket` | `/marketsummary` | Pushes the market summary and quote price changes to the browser |
 | Primitives (`web/prims`, `Ping*` pages) | `/servlet/Ping*`, `/drive/*`, ... | Single-feature micro benchmarks (servlet, JSP, JSF, CDI, EJB, JAX-RS, WebSocket, HTTP/2) |
 
@@ -49,8 +51,11 @@ or without the WebSocket.
 
 ## Business tier
 
-Every web entry point calls the `TradeServices` interface. The implementation is chosen per request with a
-CDI `@RuntimeMode` qualifier, from the runtime mode set on `/config` (`TradeConfig`):
+Every web entry point calls the `TradeServices` interface. The implementation is chosen with a CDI
+`@RuntimeMode` qualifier from the runtime mode in `TradeConfig`. That mode is set once at startup by
+`TradeWebContextListener`, from the `RUNTIME_MODE` environment variable or `runtimeMode` in
+`daytrader.properties`; `/config` only displays it. `TradeServletAction` is session scoped, so the JSP interface
+picks its implementation once per HTTP session.
 
 | Runtime mode | Implementation | Data access |
 |---|---|---|
@@ -61,12 +66,15 @@ CDI `@RuntimeMode` qualifier, from the runtime mode set on `/config` (`TradeConf
 Orders are completed according to the order processing mode:
 
 - **Sync** (default): in the same request.
-- **Async**: handed to a managed executor (`AsyncScheduledOrderSubmitter` / `AsyncOrderSubmitter`).
+- **Async**: handed to a managed executor. `TradeSLSBBean` and `TradeDirect` use `AsyncScheduledOrderSubmitter` /
+  `AsyncOrderSubmitter`; in Session to Direct mode `DirectSLSBBean` submits through its own
+  `AsyncScheduledOrderSubmitter` and `TradeDirect` skips its executor.
 - **Async_2-Phase**: sent to `jms/TradeBrokerQueue`; `mdb/DTBroker3MDB` completes the order.
 
-Every completed order moves the quote price. When publishing is on, the new price goes to
-`jms/TradeStreamerTopic` (read by `mdb/DTStreamer3MDB`, which only keeps timing statistics) and into
-`RecentQuotePriceChangeList`. That list and `MarketSummarySingleton` fire CDI async events
+Every completed order moves the quote price. When `publishQuotePriceChange` is on, the new price is also sent to
+`jms/TradeStreamerTopic` (read by `mdb/DTStreamer3MDB`, which only keeps timing statistics). Whether or not that is
+on, the quote goes to `RecentQuotePriceChangeList`, which keeps it and fires an event when its symbol number is
+within `listQuotePriceChangeFrequency` percent of `MAX_QUOTES`. That list and `MarketSummarySingleton` fire CDI async events
 (`QuotePriceChange`, `MarketSummaryUpdate`) that `MarketSummaryWebSocket` forwards to connected clients.
 
 ## Data tier
@@ -92,8 +100,9 @@ SummitRidgeFieldMap.map(export)                          typing and validation
         +--> ConversionException   code, account, security, file:line, detail
 ```
 
-- Money stays an exact `BigDecimal`. Any record that would need a guessed, defaulted or rounded value becomes a
-  `ConversionException` and is left out of the result.
+- Money stays an exact `BigDecimal`. A value that would need guessing, a default or rounding becomes a
+  `ConversionException`. A bad account or holding row is left out of the result; a missing, invalid or
+  too-large cash total keeps the account but leaves its balance unset.
 - Generated keys (`ACCOUNTID`, `HOLDINGID`) are left unset for a loader to assign.
 - The full field-by-field map and the exception codes are in
   [`docs/conversion/summit-ridge-field-map.md`](../conversion/summit-ridge-field-map.md).
