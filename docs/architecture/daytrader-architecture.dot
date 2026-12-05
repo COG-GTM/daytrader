@@ -37,7 +37,7 @@ digraph daytrader {
     s2d    [label="DirectSLSBBean\nSession to Direct\n(stateless EJB around TradeDirect)"];
     direct [label="TradeDirect\nDirect (JDBC)"];
     asyncx [label="Async order submitters\n(managed executors, Async mode)"];
-    mss    [label="MarketSummarySingleton (summary push: Full EJB3 only)\nRecentQuotePriceChangeList\n(fire CDI async events)"];
+    mss    [label="MarketSummarySingleton (20 s summary push in Full EJB3)\nRecentQuotePriceChangeList\n(fire CDI async events)"];
     {rank=same; ejb3; s2d; direct;}
   }
 
@@ -57,7 +57,7 @@ digraph daytrader {
     csv    [shape=note, label="Summit Ridge export (fictional)\nsrc/main/resources/conversion/summit-ridge/\naccounts.csv, holdings.csv, cash.csv"];
     export [label="SummitRidgeExport\nRFC 4180 CSV reader, trims fields, keeps text"];
     fmap   [label="SummitRidgeFieldMap\ntyping + validation, exact BigDecimal"];
-    result [label="ConversionResult\naccounts: AccountDataBean, AccountProfileDataBean\nholdings: HoldingDataBean (generated keys left unset)"];
+    result [label="ConversionResult\naccounts: AccountDataBean, AccountProfileDataBean,\neach with holdings: HoldingDataBean (generated keys left unset)"];
     exc    [label="getExceptions(): ConversionException list\ncode + file:line for operations"];
     tests  [label="SummitRidgeFieldMapTest\n(mvn test)", fillcolor="#fafafa"];
   }
@@ -71,7 +71,7 @@ digraph daytrader {
   svc -> ejb3; svc -> s2d; svc -> direct;
   s2d -> direct;
   ws -> mss [dir=back, style=dashed, label="MarketSummaryUpdate,\nQuotePriceChange"];
-  ejb3 -> mss; direct -> mss [style=dashed];
+  ejb3 -> mss; direct -> ws [style=dashed, label="MarketSummaryUpdate\n(on recalculation)"];
 
   ejb3 -> asyncx [label="Async"]; direct -> asyncx; s2d -> asyncx;
   ejb3 -> bq [label="queueOrder"]; direct -> bq;

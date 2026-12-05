@@ -51,7 +51,8 @@ or without the WebSocket.
 
 ## Business tier
 
-Every web entry point calls the `TradeServices` interface. The implementation is chosen with a CDI
+The trading entry points (JSP, JSF, `/scenario`, `/rest/quotes`) call the `TradeServices` interface;
+`/rest/broadcastevents` and the WebSocket read `RecentQuotePriceChangeList` and the CDI events directly. The implementation is chosen with a CDI
 `@RuntimeMode` qualifier from the runtime mode in `TradeConfig`. That mode is set once at startup by
 `TradeWebContextListener`, from the `RUNTIME_MODE` environment variable or `runtimeMode` in
 `daytrader.properties`; `/config` only displays it. `TradeServletAction` is session scoped, so the JSP interface
@@ -74,11 +75,13 @@ Orders are completed according to the order processing mode:
 
 Every completed order moves the quote price. When `publishQuotePriceChange` is on, the new price is also sent to
 `jms/TradeStreamerTopic` (read by `mdb/DTStreamer3MDB`, which only keeps timing statistics). Whether or not that is
-on, the quote goes to `RecentQuotePriceChangeList`, which keeps it and fires an event when its symbol number is
-within `listQuotePriceChangeFrequency` percent of `MAX_QUOTES`. That list and `MarketSummarySingleton` fire CDI async events
+on, the quote is offered to `RecentQuotePriceChangeList`, which stores it and fires an event only when its symbol
+number is within `listQuotePriceChangeFrequency` percent of `MAX_QUOTES`; other quotes never appear in the SSE or
+WebSocket snapshots. That list and `MarketSummarySingleton` fire CDI async events
 (`QuotePriceChange`, `MarketSummaryUpdate`) that `MarketSummaryWebSocket` forwards to connected clients.
-`MarketSummarySingleton` refreshes and pushes the market summary every 20 seconds only in Full EJB3 mode; in the
-other modes a client still gets a summary when it asks for one over the WebSocket.
+In Full EJB3 mode `MarketSummarySingleton` refreshes and pushes the market summary every 20 seconds. In the
+other modes that timer does nothing; instead `TradeDirect` fires `MarketSummaryUpdate` whenever it recalculates
+the summary (for example when a client asks for one).
 
 ## Data tier
 
@@ -100,9 +103,9 @@ SummitRidgeFieldMap.map(export)                          typing and validation
         |
         v
 ConversionResult
-        getAccounts()    MappedAccount (AccountDataBean + AccountProfileDataBean)
-        getHoldings()    MappedHolding (HoldingDataBean + CUSIP and market values)
-        getExceptions()  ConversionException: code, account, security, file:line, detail
+        getAccounts()      MappedAccount (AccountDataBean + AccountProfileDataBean)
+          getHoldings()    MappedHolding (HoldingDataBean + CUSIP and market values), per account
+        getExceptions()    ConversionException: code, account, security, file:line, detail
 ```
 
 - Money stays an exact `BigDecimal`. A value that would need guessing, a default or rounding becomes a
