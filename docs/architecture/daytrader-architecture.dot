@@ -1,0 +1,87 @@
+// DayTrader architecture with the Summit Ridge conversion step.
+// Edit this file, then re-render from the repo root:
+//   dot -Tsvg docs/architecture/daytrader-architecture.dot -o docs/architecture/daytrader-architecture.svg
+//   dot -Tpng -Gdpi=110 docs/architecture/daytrader-architecture.dot -o docs/architecture/daytrader-architecture.png
+digraph daytrader {
+  rankdir=TB;
+  newrank=true;
+    fontname="DejaVu Sans"; fontsize=18; labelloc=t;
+  label="DayTrader 8 on Open Liberty, plus the Summit Ridge conversion step";
+  node [shape=box, style="rounded,filled", fillcolor=white, fontname="DejaVu Sans", fontsize=16, margin="0.15,0.08"];
+  edge [fontname="DejaVu Sans", fontsize=13, color="#444444"];
+
+  subgraph cluster_clients {
+    label="Clients"; style="rounded,filled"; fillcolor="#f2f2f2"; color="#999999";
+    browser [label="Browser\n(JSP and JSF pages)"];
+    jmeter  [label="Apache JMeter\n(jmeter_files/*.jmx)"];
+    restc   [label="REST / WebSocket client"];
+  }
+
+  subgraph cluster_web {
+    label="Web tier  (WAR at /daytrader)"; style="rounded,filled"; fillcolor="#e8f0fe"; color="#4a74c9";
+    servlet [label="TradeAppServlet  /app\n+ OrdersAlertFilter\n-> TradeServletAction -> JSPs"];
+    jsf     [label="JSF  *.faces\n+ JSFLoginFilter\n-> *JSF backing beans"];
+    scen    [label="TradeScenarioServlet  /scenario\nTradeConfigServlet  /config"];
+    rest    [label="JAX-RS  /rest\nquotes, broadcastevents"];
+    ws      [label="MarketSummaryWebSocket\n/marketsummary"];
+    prims   [label="Primitives\nPing* servlets, JSPs, /drive/*"];
+    {rank=same; servlet; jsf; scen;}
+    {rank=same; rest; ws; prims;}
+    servlet -> ws [style=invis]; jsf -> rest [style=invis]; scen -> prims [style=invis];
+  }
+
+  subgraph cluster_biz {
+    label="Business tier"; style="rounded,filled"; fillcolor="#e6f4ea"; color="#3c8d50";
+    svc    [label="TradeServices\nimplementation chosen by @RuntimeMode from the\nruntime mode set at startup (TradeConfig)", fillcolor="#f6fbf7"];
+    ejb3   [label="TradeSLSBBean\nFull EJB3 (default)\nJPA entities"];
+    s2d    [label="DirectSLSBBean\nSession to Direct\n(stateless EJB around TradeDirect)"];
+    direct [label="TradeDirect\nDirect (JDBC)"];
+    asyncx [label="Async order submitters\n(managed executors, Async mode)"];
+    mss    [label="MarketSummarySingleton (20 s summary push in Full EJB3)\nRecentQuotePriceChangeList\n(fire CDI async events)"];
+    {rank=same; ejb3; s2d; direct;}
+  }
+
+  subgraph cluster_jms {
+    label="Messaging  (Liberty embedded JMS)"; style="rounded,filled"; fillcolor="#fef7e0"; color="#c69214";
+    bq  [label="TradeBrokerQueue\n-> DTBroker3MDB\n(Async_2-Phase orders)"];
+    st  [label="TradeStreamerTopic\n-> DTStreamer3MDB\n(quote update stats)"];
+  }
+
+  subgraph cluster_data {
+    label="Data tier  (jdbc/TradeDataSource)"; style="rounded,filled"; fillcolor="#fce8e6"; color="#c5221f";
+    db [shape=cylinder, label="Derby embedded  resources/data/tradedb\n(or DB2 via server.xml_db2)\nACCOUNTEJB, ACCOUNTPROFILEEJB, HOLDINGEJB,\nORDEREJB, QUOTEEJB, KEYGENEJB"];
+  }
+
+  subgraph cluster_conv {
+    label="Conversion step  (package conversion; not called by the running app)"; style="rounded,dashed,filled"; fillcolor="#f3e8fd"; color="#8e44ad";
+    csv    [shape=note, label="Summit Ridge export (fictional)\nsrc/main/resources/conversion/summit-ridge/\naccounts.csv, holdings.csv, cash.csv"];
+    export [label="SummitRidgeExport\nRFC 4180 CSV reader, trims fields, keeps text\n(unparsable file: IOException, no result)"];
+    fmap   [label="SummitRidgeFieldMap\ntyping + validation, exact BigDecimal"];
+    result [label="ConversionResult\naccounts: AccountDataBean, AccountProfileDataBean,\neach with holdings: HoldingDataBean (generated keys left unset)"];
+    exc    [label="getExceptions(): ConversionException list\ncode + file:line for operations"];
+    tests  [label="SummitRidgeFieldMapTest\n(mvn test)", fillcolor="#fafafa"];
+  }
+
+  browser -> servlet; browser -> jsf; browser -> ws [style=dashed, label="market summary"];
+  jmeter -> servlet [label="HTTP load"]; jmeter -> jsf; jmeter -> ws [style=dashed];
+  restc -> rest; restc -> ws;
+
+  servlet -> svc; jsf -> svc; scen -> svc; rest -> svc;
+  rest -> mss [label="broadcastevents"];
+  svc -> ejb3; svc -> s2d; svc -> direct;
+  s2d -> direct;
+  ws -> mss [dir=back, style=dashed, label="MarketSummaryUpdate,\nQuotePriceChange"];
+  ejb3 -> mss; direct -> mss [label="recent quotes"]; direct -> ws [style=dashed, label="MarketSummaryUpdate\n(on recalculation)"];
+  ws -> svc [style=dashed, label="getMarketSummary", constraint=false];
+
+  ejb3 -> asyncx [label="Async"]; direct -> asyncx; s2d -> asyncx;
+  ejb3 -> bq [label="queueOrder"]; direct -> bq;
+  ejb3 -> st [label="quote price change\n(if publishing on)"]; direct -> st [label="(if publishing on)"];
+  ejb3 -> db [label="JPA"]; direct -> db [label="JDBC"];
+  bq -> svc [label="DTBroker3MDB:\ncompleteOrder", style=dashed, constraint=false];
+  bq -> db [style=invis]; st -> db [style=invis];
+
+  csv -> export -> fmap; fmap -> result; result -> exc [arrowhead=diamond];
+  tests -> fmap [style=dotted, arrowhead=none];
+  result -> db [style=dashed, color="#8e44ad", fontcolor="#8e44ad", label="loader not on main\n(open PR #2)"];
+}

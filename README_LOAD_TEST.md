@@ -10,18 +10,19 @@ This readme explains how to setup DB2 and load test the Daytrader 8 application 
 ## Setup Open Liberty 
 
 Build Daytrader8;
-[Download](https://github.com/OpenLiberty/sample.daytrader8/archive/master.zip) or clone this repo - to clone:
+Clone this repo:
 ```
-git clone git@github.com:OpenLiberty/sample.daytrader8.git
+git clone https://github.com/COG-GTM/daytrader.git
+cd daytrader
 ```
 
-From inside the sample.daytrader8 directory, build the application:
+From inside the daytrader directory, build the application:
 ```
 mvn clean package
 ```
 * Copy target/io.openliberty.sample.daytrader8.war to <OPENLIBERTY_HOME>/usr/servers/defaultServer/apps
 * Copy src/main/liberty/config/server.xml_db2 to <OPENLIBERTY_HOME>/usr/servers/defaultServer/server.xml  (overwrite)
-* Copy db2 jars from the DB2 Machine to <OPENLIBERTY_HOME>/usr/shared/db2jars
+* Copy db2 jars from the DB2 Machine to <OPENLIBERTY_HOME>/usr/shared/resources/db2jars
 ```
 db2jcc4.jar
 db2jcc_license_cu.jar
