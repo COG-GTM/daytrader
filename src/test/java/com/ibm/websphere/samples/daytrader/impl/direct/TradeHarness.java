@@ -88,6 +88,17 @@ public final class TradeHarness {
     target.asyncOrderSubmitter = submitter;
   }
 
+  /** Runs a single-parameter COUNT(*) query directly against the database, bypassing TradeDirect. */
+  public int countRows(String sql, Object param) throws Exception {
+    try (java.sql.Connection conn = dataSource.getConnection(); java.sql.PreparedStatement stmt = conn.prepareStatement(sql)) {
+      stmt.setObject(1, param);
+      try (java.sql.ResultSet rs = stmt.executeQuery()) {
+        rs.next();
+        return rs.getInt(1);
+      }
+    }
+  }
+
   public static void inject(Object target, String fieldName, Object value) throws Exception {
     Field field = target.getClass().getDeclaredField(fieldName);
     field.setAccessible(true);

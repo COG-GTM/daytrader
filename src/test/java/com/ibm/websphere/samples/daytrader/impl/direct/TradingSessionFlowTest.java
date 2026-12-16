@@ -100,8 +100,12 @@ class TradingSessionFlowTest {
     assertEquals(1, account.getLogoutCount());
 
     // reset removes the newly registered user and its trades
+    Integer accountID = account.getAccountID();
     assertEquals(1, utils.resetTrade(false).getNewUserCount());
     assertNull(trade.getAccountData(userID));
     assertNull(trade.getAccountProfileData(userID));
+    assertEquals(0, harness.countRows("select count(*) from accountprofileejb where userid = ?", userID));
+    assertEquals(0, harness.countRows("select count(*) from orderejb where account_accountid = ?", accountID));
+    assertEquals(0, harness.countRows("select count(*) from holdingejb where account_accountid = ?", accountID));
   }
 }

@@ -127,6 +127,7 @@ class TradeDirectDBUtilsTest {
     assertEquals(0, stats.getSellOrderCount());
     assertTrue(stats.toString().contains("tradeUserCount: 3"));
     assertNull(trade.getAccountData("ru:reset-me"));
+    assertEquals(0, harness.countRows("select count(*) from accountprofileejb where userid = ?", "ru:reset-me"));
     assertEquals(0, trade.getAccountData("uid:1").getLoginCount());
     assertEquals(0, trade.getAccountData("uid:1").getLogoutCount());
 
