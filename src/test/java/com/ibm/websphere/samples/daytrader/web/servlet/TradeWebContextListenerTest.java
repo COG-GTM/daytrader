@@ -18,7 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.ibm.websphere.samples.daytrader.util.TradeConfig;
 
-// Covers TradeWebContextListener: TradeConfig is loaded from src/main/webapp/properties/daytrader.properties at startup.
+// Covers TradeWebContextListener: TradeConfig is loaded from src/main/webapp/properties/daytrader.properties at startup, environment variables taking precedence.
 @ExtendWith(RestoreTradeConfig.class)
 class TradeWebContextListenerTest {
 
@@ -35,6 +35,16 @@ class TradeWebContextListenerTest {
     Properties expected = new Properties();
     try (InputStream in = new FileInputStream(PROPERTIES)) {
       expected.load(in);
+    }
+    String[][] envOverrides = {
+        {"RUNTIME_MODE", "runtimeMode"}, {"ORDER_PROCESSING_MODE", "orderProcessingMode"},
+        {"MAX_USERS", "maxUsers"}, {"MAX_QUOTES", "maxQuotes"}, {"PUBLISH_QUOTES", "publishQuotePriceChange"},
+        {"DISPLAY_ORDER_ALERTS", "displayOrderAlerts"}, {"WEB_INTERFACE", "webInterface"},
+        {"LIST_QUOTE_PRICE_CHANGE_FREQUENCY", "listQuotePriceChangeFrequency"}};
+    for (String[] override : envOverrides) {
+      if (System.getenv(override[0]) != null) {
+        expected.setProperty(override[1], System.getenv(override[0]));
+      }
     }
     TradeConfig.setMAX_USERS(1);
     TradeConfig.setMAX_QUOTES(1);
