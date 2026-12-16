@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -80,7 +81,9 @@ class RecentQuotePriceChangeListTest {
 
     addQuotes("s:1", "s:2");
 
-    assertEquals("quotePriceChange for symbol: s:1", notifications.poll(5, TimeUnit.SECONDS));
-    assertEquals("quotePriceChange for symbol: s:2", notifications.poll(5, TimeUnit.SECONDS));
+    List<String> delivered = Arrays.asList(notifications.poll(5, TimeUnit.SECONDS), notifications.poll(5, TimeUnit.SECONDS));
+    assertEquals(new HashSet<>(Arrays.asList("quotePriceChange for symbol: s:1", "quotePriceChange for symbol: s:2")), new HashSet<>(delivered),
+        "async events may arrive in either order");
+    assertNull(notifications.poll(200, TimeUnit.MILLISECONDS));
   }
 }
