@@ -83,6 +83,9 @@ class MarketSummaryWebSocketFunctionalTest {
 
   @Test
   void answersUpdateRecentQuotePriceChangeWithTheLatestTradesNewestFirst() throws Exception {
+    for (String symbol : Arrays.asList("s:15", "s:16", "s:17")) {
+      app.trade.buy("uid:1", symbol, 10, TradeConfig.SYNCH);
+    }
     app.trade.buy("uid:1", "s:11", 10, TradeConfig.SYNCH);
     String earlierPrice = "$" + app.trade.getQuote("s:11").getPrice();
     app.trade.buy("uid:1", "s:12", 10, TradeConfig.SYNCH);
@@ -95,7 +98,7 @@ class MarketSummaryWebSocketFunctionalTest {
     assertEquals(latestPrice, changes.getString("change1_price"));
     assertEquals("s:11", changes.getString("change2_stock"));
     assertEquals(earlierPrice, changes.getString("change2_price"));
-    assertTrue(changes.containsKey("change5_stock"));
+    assertEquals("s:15", changes.getString("change5_stock"));
     assertFalse(changes.containsKey("change6_stock"), "the list holds at most five changes");
   }
 
