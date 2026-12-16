@@ -49,8 +49,8 @@ class RecentQuotePriceChangeListTest {
     assertEquals(5, list.recentList().size());
     assertEquals("s:6", list.recentList().get(0).getSymbol());
     assertEquals("s:2", list.recentList().get(4).getSymbol());
-    assertEquals(7, events.fired.size());
-    assertTrue(events.fired.get(6).contains("s:6"));
+    assertEquals(7, events.firedAsync.size());
+    assertTrue(events.firedAsync.get(6).contains("s:6"));
   }
 
   @Test
@@ -60,10 +60,10 @@ class RecentQuotePriceChangeListTest {
 
     list.add(quote("s:50"));
     assertTrue(list.isEmpty());
-    assertTrue(events.fired.isEmpty());
+    assertTrue(events.firedAsync.isEmpty());
 
     list.add(quote("s:5"));
     assertFalse(list.isEmpty());
-    assertEquals(1, events.fired.size());
+    assertEquals(1, events.firedAsync.size());
   }
 }

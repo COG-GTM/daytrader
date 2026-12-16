@@ -52,7 +52,7 @@ class TradeDirectMarketSummaryTest {
 
   @Test
   void summaryReportsIndexVolumeAndRankedGainersAndLosers() throws Exception {
-    int eventsBefore = harness.marketSummaryEvents.fired.size();
+    int eventsBefore = harness.marketSummaryEvents.firedAsync.size();
 
     MarketSummaryDataBean summary = harness.trade.getMarketSummaryInternal();
 
@@ -65,7 +65,7 @@ class TradeDirectMarketSummaryTest {
     assertEquals(java.util.Arrays.asList(-10.0, -5.0, 0.0, 2.0, 5.0), changes(summary.getTopLosers()));
     assertEquals("s:6", summary.getTopGainers().iterator().next().getSymbol());
     assertEquals("s:0", summary.getTopLosers().iterator().next().getSymbol());
-    assertTrue(harness.marketSummaryEvents.fired.size() > eventsBefore);
+    assertTrue(harness.marketSummaryEvents.firedAsync.size() > eventsBefore);
   }
 
   @Test

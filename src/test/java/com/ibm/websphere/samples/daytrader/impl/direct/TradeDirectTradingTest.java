@@ -212,7 +212,7 @@ class TradeDirectTradingTest {
     String symbol = newSymbol();
     trade.createQuote(symbol, "Mover Co", new BigDecimal("20.00"));
     String userID = newUser("1000.00");
-    int eventsBefore = harness.quotePriceChangeEvents.fired.size();
+    int eventsBefore = harness.quotePriceChangeEvents.firedAsync.size();
 
     trade.buy(userID, symbol, 5, TradeConfig.SYNCH);
 
@@ -223,7 +223,7 @@ class TradeDirectTradingTest {
     assertMoney("20.00", quote.getOpen());
     assertEquals(quote.getPrice().subtract(quote.getOpen()).doubleValue(), quote.getChange(), 0.001);
     assertEquals(symbol, harness.recentQuotes.recentList().get(0).getSymbol());
-    assertTrue(harness.quotePriceChangeEvents.fired.size() > eventsBefore);
+    assertTrue(harness.quotePriceChangeEvents.firedAsync.size() > eventsBefore);
   }
 
   @Test

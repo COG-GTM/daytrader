@@ -10,19 +10,20 @@ import javax.enterprise.event.Event;
 import javax.enterprise.event.NotificationOptions;
 import javax.enterprise.util.TypeLiteral;
 
-// Test stand-in for a CDI Event: records the payloads the trading core publishes (market summary / quote price change).
+// Test stand-in for a CDI Event: records sync and async payloads separately, since @ObservesAsync observers (websocket, SSE) only see fireAsync.
 public class RecordingEvent<T> implements Event<T> {
 
-  public final List<T> fired = new CopyOnWriteArrayList<>();
+  public final List<T> firedSync = new CopyOnWriteArrayList<>();
+  public final List<T> firedAsync = new CopyOnWriteArrayList<>();
 
   @Override
   public void fire(T event) {
-    fired.add(event);
+    firedSync.add(event);
   }
 
   @Override
   public <U extends T> CompletionStage<U> fireAsync(U event) {
-    fired.add(event);
+    firedAsync.add(event);
     return CompletableFuture.completedFuture(event);
   }
 
