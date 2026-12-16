@@ -38,6 +38,9 @@ public final class TradeHarness {
 
   /** A harness on a new, empty Derby database (no tables). */
   public static TradeHarness onEmptyDatabase(String name) throws Exception {
+    Field keyMap = KeySequenceDirect.class.getDeclaredField("keyMap");
+    keyMap.setAccessible(true);
+    ((java.util.Map<?, ?>) keyMap.get(null)).clear();
     EmbeddedDataSource ds = new EmbeddedDataSource();
     ds.setDatabaseName("memory:" + name + "-" + UUID.randomUUID());
     ds.setCreateDatabase("create");
