@@ -157,7 +157,6 @@
             <artifactId>liberty-maven-plugin</artifactId>
             <version>3.3-M4</version>
             <configuration>
-              <skip>${skipITs}</skip>
               <bootstrapProperties>
                 <default.http.port>${testServerHttpPort}</default.http.port>
                 <default.https.port>${testServerHttpsPort}</default.https.port>
@@ -174,6 +173,7 @@
                      <goal>start</goal>
                   </goals>
                   <configuration>
+                     <skip>${skipITs}</skip>
                      <runtimeArtifact>
                         <groupId>io.openliberty</groupId>
                         <artifactId>openliberty-javaee8</artifactId>
@@ -191,6 +191,9 @@
                   <goals>
                      <goal>stop</goal>
                   </goals>
+                  <configuration>
+                     <skip>${skipITs}</skip>
+                  </configuration>
                </execution>
             </executions>
          </plugin>
