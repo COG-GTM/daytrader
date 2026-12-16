@@ -6,6 +6,8 @@
    <version>1.0-SNAPSHOT</version>
    <packaging>war</packaging>
    <properties>
+      <skipTests>false</skipTests>
+      <skipITs>${skipTests}</skipITs>
       <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
       <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
       <maven.compiler.source>1.8</maven.compiler.source>
@@ -155,6 +157,7 @@
             <artifactId>liberty-maven-plugin</artifactId>
             <version>3.3-M4</version>
             <configuration>
+              <skip>${skipITs}</skip>
               <bootstrapProperties>
                 <default.http.port>${testServerHttpPort}</default.http.port>
                 <default.https.port>${testServerHttpsPort}</default.https.port>
