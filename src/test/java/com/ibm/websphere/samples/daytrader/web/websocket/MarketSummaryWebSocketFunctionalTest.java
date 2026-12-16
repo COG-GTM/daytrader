@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.ArrayList;
@@ -101,7 +102,7 @@ class MarketSummaryWebSocketFunctionalTest {
     app.trade.buy("uid:1", "s:13", 10, TradeConfig.SYNCH);
     String price = "$" + app.trade.getQuote("s:13").getPrice();
 
-    for (WebSocketTestClient client : List.of(first, second)) {
+    for (WebSocketTestClient client : Arrays.asList(first, second)) {
       JsonObject pushed = client.awaitMessage(m -> m.containsKey("change1_stock") && m.getString("change1_stock").equals("s:13"));
       assertEquals(price, pushed.getString("change1_price"));
     }

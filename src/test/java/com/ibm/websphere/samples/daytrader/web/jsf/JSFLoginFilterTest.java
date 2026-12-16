@@ -3,6 +3,7 @@ package com.ibm.websphere.samples.daytrader.web.jsf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,7 +41,7 @@ class JSFLoginFilterTest {
   void redirectsAnonymousUsersAwayFromTradingPages(String page) throws Exception {
     filter.doFilter(new ServletDoubles.Request(session, page).proxy, response.proxy, chain);
 
-    assertEquals(List.of("welcome.faces"), response.redirects);
+    assertEquals(Arrays.asList("welcome.faces"), response.redirects);
     assertTrue(passedThrough.isEmpty());
   }
 
@@ -49,7 +50,7 @@ class JSFLoginFilterTest {
   void letsAnonymousUsersReachPublicPages(String page) throws Exception {
     filter.doFilter(new ServletDoubles.Request(session, page).proxy, response.proxy, chain);
 
-    assertEquals(List.of(page), passedThrough);
+    assertEquals(Arrays.asList(page), passedThrough);
     assertTrue(response.redirects.isEmpty());
   }
 
@@ -59,7 +60,7 @@ class JSFLoginFilterTest {
 
     filter.doFilter(new ServletDoubles.Request(session, "/portfolio.faces").proxy, response.proxy, chain);
 
-    assertEquals(List.of("/portfolio.faces"), passedThrough);
+    assertEquals(Arrays.asList("/portfolio.faces"), passedThrough);
     assertTrue(response.redirects.isEmpty());
   }
 }

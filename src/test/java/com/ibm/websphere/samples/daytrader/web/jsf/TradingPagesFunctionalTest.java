@@ -58,7 +58,7 @@ class TradingPagesFunctionalTest {
 
     assertEquals("s:0,s:1,s:2,s:3,s:4", page.getSymbols());
     assertEquals("s:0,s:1,s:2,s:3,s:4", browser.session.attributes.get("symbols"));
-    assertEquals(List.of("s:0", "s:1", "s:2", "s:3", "s:4"), Arrays.stream(page.getQuotes()).map(QuoteData::getSymbol).collect(Collectors.toList()));
+    assertEquals(Arrays.asList("s:0", "s:1", "s:2", "s:3", "s:4"), Arrays.stream(page.getQuotes()).map(QuoteData::getSymbol).collect(Collectors.toList()));
     QuoteDataBean stored = app.trade.getQuote("s:2");
     QuoteData shown = page.getQuotes()[2];
     assertEquals(stored.getPrice(), shown.getPrice());
@@ -75,7 +75,7 @@ class TradingPagesFunctionalTest {
 
     assertEquals("quotes", page.getQuotesBySymbols());
 
-    assertEquals(List.of("s:8", "s:9"), Arrays.stream(page.getQuotes()).map(QuoteData::getSymbol).collect(Collectors.toList()));
+    assertEquals(Arrays.asList("s:8", "s:9"), Arrays.stream(page.getQuotes()).map(QuoteData::getSymbol).collect(Collectors.toList()));
     QuoteJSF nextRequest = app.jsfBean(QuoteJSF.class, browser);
     assertEquals("s:8, s:9", nextRequest.getSymbols());
     assertEquals(2, nextRequest.getQuotes().length);

@@ -122,7 +122,7 @@ class DayTraderTradingFlowE2ETest {
     assertEquals(0, account.getNumberHoldings().intValue());
     assertEquals(2, account.getNumberOfOrders().intValue());
     assertEquals(2, account.getClosedOrders().length);
-    assertEquals(List.of("buy", "sell"),
+    assertEquals(Arrays.asList("buy", "sell"),
         Arrays.stream(account.getAllOrders()).map(OrderData::getOrderType).sorted().collect(java.util.stream.Collectors.toList()));
     BigDecimal expectedBalance = new BigDecimal("10000");
     for (OrderData order : account.getAllOrders()) {
@@ -142,6 +142,6 @@ class DayTraderTradingFlowE2ETest {
     ServletDoubles.Response response = new ServletDoubles.Response();
     filter.doFilter(new ServletDoubles.Request(new ServletDoubles.Session(), "/portfolio.faces").proxy, response.proxy,
         (req, resp) -> { throw new AssertionError("anonymous request reached the portfolio page"); });
-    assertEquals(List.of("welcome.faces"), response.redirects);
+    assertEquals(Arrays.asList("welcome.faces"), response.redirects);
   }
 }

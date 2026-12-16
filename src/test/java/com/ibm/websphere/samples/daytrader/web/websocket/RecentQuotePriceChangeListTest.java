@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -57,7 +58,7 @@ class RecentQuotePriceChangeListTest {
 
     addQuotes("s:1", "s:2", "s:3", "s:4", "s:5", "s:6", "s:7");
 
-    assertEquals(List.of("s:7", "s:6", "s:5", "s:4", "s:3"), list.recentList().stream().map(QuoteDataBean::getSymbol).collect(Collectors.toList()));
+    assertEquals(Arrays.asList("s:7", "s:6", "s:5", "s:4", "s:3"), list.recentList().stream().map(QuoteDataBean::getSymbol).collect(Collectors.toList()));
   }
 
   @Test
@@ -67,7 +68,7 @@ class RecentQuotePriceChangeListTest {
 
     addQuotes("s:9", "s:10", "s:57");
 
-    assertEquals(List.of("s:9"), list.recentList().stream().map(QuoteDataBean::getSymbol).collect(Collectors.toList()));
+    assertEquals(Arrays.asList("s:9"), list.recentList().stream().map(QuoteDataBean::getSymbol).collect(Collectors.toList()));
     assertEquals("quotePriceChange for symbol: s:9", notifications.poll(5, TimeUnit.SECONDS));
     assertNull(notifications.poll(200, TimeUnit.MILLISECONDS));
   }
