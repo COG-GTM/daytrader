@@ -150,9 +150,10 @@ class TradingPagesFunctionalTest {
 
   @Test
   void sellingFromThePortfolioPageRemovesTheHoldingAndShowsTheSellOrder() throws Exception {
+    List<Integer> seededHoldings = app.trade.getHoldings("uid:6").stream().map(HoldingDataBean::getHoldingID).collect(Collectors.toList());
     app.trade.buy("uid:6", "s:22", 5, TradeConfig.SYNCH);
     PortfolioJSF page = app.jsfBean(PortfolioJSF.class, browser);
-    HoldingData row = page.getHoldingDatas().stream().filter(h -> h.getQuoteID().equals("s:22")).findFirst().get();
+    HoldingData row = page.getHoldingDatas().stream().filter(h -> !seededHoldings.contains(h.getHoldingID())).findFirst().get();
     page.setDataTable(selectedRow(row));
 
     String outcome = page.sell();
