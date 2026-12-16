@@ -12,6 +12,7 @@
       <maven.compiler.target>1.8</maven.compiler.target>
       <!-- Derby library -->
       <version.derby>10.14.2.0</version.derby>
+      <version.tyrus>1.17</version.tyrus>
       <derby.path>${user.home}/.m2/repository/org/apache/derby/derby</derby.path>
       <!-- Liberty configuration -->
       <testServerHttpPort>9080</testServerHttpPort>
@@ -49,6 +50,49 @@
          <version>5.10.2</version>
          <scope>test</scope>
       </dependency>
+      <!-- Test-only runtimes for the WebSocket and JSF bean tests: JSON-P implementation and an embedded Tyrus WebSocket server/client -->
+      <dependency>
+         <groupId>org.glassfish</groupId>
+         <artifactId>javax.json</artifactId>
+         <version>1.1.4</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>javax.servlet</groupId>
+         <artifactId>javax.servlet-api</artifactId>
+         <version>4.0.1</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>org.glassfish</groupId>
+         <artifactId>javax.faces</artifactId>
+         <version>2.3.9</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>org.glassfish.tyrus</groupId>
+         <artifactId>tyrus-server</artifactId>
+         <version>${version.tyrus}</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>org.glassfish.tyrus</groupId>
+         <artifactId>tyrus-container-grizzly-server</artifactId>
+         <version>${version.tyrus}</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>org.glassfish.tyrus</groupId>
+         <artifactId>tyrus-client</artifactId>
+         <version>${version.tyrus}</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>org.glassfish.tyrus</groupId>
+         <artifactId>tyrus-container-grizzly-client</artifactId>
+         <version>${version.tyrus}</version>
+         <scope>test</scope>
+      </dependency>
    </dependencies>
    <build>
       <finalName>${project.artifactId}</finalName>
@@ -58,6 +102,26 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
             <version>3.2.5</version>
+         </plugin>
+         <plugin>
+            <groupId>org.jacoco</groupId>
+            <artifactId>jacoco-maven-plugin</artifactId>
+            <version>0.8.11</version>
+            <executions>
+               <execution>
+                  <id>prepare-agent</id>
+                  <goals>
+                     <goal>prepare-agent</goal>
+                  </goals>
+               </execution>
+               <execution>
+                  <id>report</id>
+                  <phase>test</phase>
+                  <goals>
+                     <goal>report</goal>
+                  </goals>
+               </execution>
+            </executions>
          </plugin>
          <plugin>
             <groupId>io.openliberty.tools</groupId>
