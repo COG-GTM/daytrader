@@ -23,7 +23,7 @@ public class WebSocketTestClient extends Endpoint implements AutoCloseable {
 
   public static final long TIMEOUT_SECONDS = 15;
 
-  private final BlockingQueue<JsonObject> messages = new LinkedBlockingQueue<>();
+  public final BlockingQueue<JsonObject> messages = new LinkedBlockingQueue<>();
   private final CountDownLatch closed = new CountDownLatch(1);
   public Session session;
 

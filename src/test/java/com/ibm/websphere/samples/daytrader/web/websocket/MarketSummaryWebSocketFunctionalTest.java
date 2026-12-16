@@ -2,6 +2,7 @@ package com.ibm.websphere.samples.daytrader.web.websocket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -10,6 +11,8 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import javax.json.JsonObject;
 
@@ -126,11 +129,20 @@ class MarketSummaryWebSocketFunctionalTest {
 
   @Test
   void restartsQuotePushesForANewClientAfterAllClientsDisconnected() throws Exception {
+    Field schedulerField = MarketSummaryWebSocket.class.getDeclaredField("scheduler");
+    schedulerField.setAccessible(true);
     WebSocketTestClient before = connect();
+    ScheduledFuture<?> firstScheduler = (ScheduledFuture<?>) schedulerField.get(null);
     before.close();
     clients.remove(before);
+    long deadline = System.currentTimeMillis() + 5_000;
+    while (!firstScheduler.isCancelled() && System.currentTimeMillis() < deadline) {
+      Thread.sleep(10);
+    }
+    assertTrue(firstScheduler.isCancelled(), "closing the last session stops the push scheduler");
 
     WebSocketTestClient after = connect();
+    assertNotSame(firstScheduler, schedulerField.get(null), "the first new session starts a new scheduler");
     app.trade.buy("uid:1", "s:14", 10, TradeConfig.SYNCH);
 
     after.awaitMessage(m -> m.containsKey("change1_stock") && m.getString("change1_stock").equals("s:14"));
@@ -141,6 +153,8 @@ class MarketSummaryWebSocketFunctionalTest {
     WebSocketTestClient client = connect();
 
     client.session.getBasicRemote().sendText("{\"action\": \"deleteEverything\"}");
+    JsonObject unexpected = client.messages.poll(500, TimeUnit.MILLISECONDS);
+    assertTrue(unexpected == null || !unexpected.containsKey("tsia"), "unknown actions get no market summary");
     client.session.getBasicRemote().sendText("{\"action\": \"updateMarketSummary\"}");
 
     client.awaitMessage(m -> m.containsKey("tsia"));
