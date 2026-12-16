@@ -55,6 +55,7 @@ class MarketSummaryWebSocketFunctionalTest {
   }
 
   private WebSocketTestClient connect() throws Exception {
+    app.clearPendingQuotePush();
     WebSocketTestClient client = WebSocketTestClient.connect(endpoint);
     clients.add(client);
     return client;
@@ -86,11 +87,7 @@ class MarketSummaryWebSocketFunctionalTest {
     String earlierPrice = "$" + app.trade.getQuote("s:11").getPrice();
     app.trade.buy("uid:1", "s:12", 10, TradeConfig.SYNCH);
     String latestPrice = "$" + app.trade.getQuote("s:12").getPrice();
-    app.quotePriceChangeEvent.awaitDelivered();
-    Field pendingPush = MarketSummaryWebSocket.class.getDeclaredField("sendRecentQuotePriceChangeList");
-    pendingPush.setAccessible(true);
-    pendingPush.setBoolean(null, false); // so the only way to get the list is the reply to our request
-    WebSocketTestClient client = connect();
+    WebSocketTestClient client = connect(); // clears any pending push, so the only way to get the list is the reply
 
     client.session.getBasicRemote().sendText("{\"action\": \"updateRecentQuotePriceChange\"}");
     JsonObject changes = client.awaitMessage(m -> m.containsKey("change1_stock") && m.getString("change1_stock").equals("s:12"));

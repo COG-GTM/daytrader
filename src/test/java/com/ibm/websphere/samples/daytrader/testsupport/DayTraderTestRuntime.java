@@ -112,6 +112,17 @@ public final class DayTraderTestRuntime {
     }
   }
 
+  /**
+   * Waits for pending @QuotePriceChange notifications and clears MarketSummaryWebSocket's "push on next tick" flag, so
+   * earlier trades (e.g. the seed data) cannot trigger a push that races with, and swallows, the next test trade's push.
+   */
+  public void clearPendingQuotePush() throws Exception {
+    quotePriceChangeEvent.awaitDelivered();
+    Field pendingPush = MarketSummaryWebSocket.class.getDeclaredField("sendRecentQuotePriceChangeList");
+    pendingPush.setAccessible(true);
+    pendingPush.setBoolean(null, false);
+  }
+
   /** Field injection as the container performs it for @Inject / @Resource members. */
   public static void inject(Object target, String fieldName, Object value) {
     for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {

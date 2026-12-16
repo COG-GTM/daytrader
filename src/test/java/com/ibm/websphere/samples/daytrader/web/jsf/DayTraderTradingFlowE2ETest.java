@@ -71,6 +71,7 @@ class DayTraderTradingFlowE2ETest {
     assertEquals(userID, browser.session.attributes.get("uidBean"));
 
     BigDecimal boughtAt;
+    app.clearPendingQuotePush();
     // marketSummary.xhtml opens the WebSocket and asks for the summary
     try (WebSocketTestClient marketWatch = WebSocketTestClient.connect(
         URI.create("ws://localhost:" + server.getPort() + "/daytrader/marketsummary"))) {
