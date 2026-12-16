@@ -1,6 +1,7 @@
 package com.ibm.websphere.samples.daytrader.impl.direct;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,7 +83,10 @@ class TradeDirectMarketSummaryTest {
   void negativeIntervalServesTheCachedSummary() throws Exception {
     TradeConfig.setMarketSummaryInterval(-1);
 
-    assertSame(harness.trade.getMarketSummary(), harness.trade.getMarketSummary());
+    MarketSummaryDataBean cached = harness.trade.getMarketSummary();
+
+    assertNotNull(cached);
+    assertSame(cached, harness.trade.getMarketSummary());
   }
 
   @Test
