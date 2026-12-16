@@ -300,6 +300,8 @@ class TradeDirectTradingTest {
     } finally {
       executor.shutdownNow();
     }
+    assertEquals(1, harness.asyncTransaction.commits.get());
+    assertEquals(0, harness.asyncTransaction.rollbacks.get());
 
     List<HoldingDataBean> holdings = new ArrayList<>(trade.getHoldings(userID));
     assertEquals(1, holdings.size());

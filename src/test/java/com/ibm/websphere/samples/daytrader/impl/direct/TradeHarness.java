@@ -75,11 +75,13 @@ public final class TradeHarness {
     return utils;
   }
 
+  public final AutoCommitUserTransaction asyncTransaction = new AutoCommitUserTransaction();
+
   /** Routes asynchronous order completion through the real AsyncOrderSubmitter/AsyncOrder onto the given executor. */
   public void enableAsyncOrders(TradeDirect target, ExecutorService executor) throws Exception {
     AsyncOrder asyncOrder = new AsyncOrder();
     asyncOrder.tradeService = newTradeDirect();
-    asyncOrder.ut = new AutoCommitUserTransaction();
+    asyncOrder.ut = asyncTransaction;
     AsyncOrderSubmitter submitter = new AsyncOrderSubmitter();
     inject(submitter, "mes", new ManagedExecutor(executor));
     inject(submitter, "asyncOrder", asyncOrder);
@@ -132,16 +134,28 @@ public final class TradeHarness {
 
   /** Global transaction stand-in: TradeDirect runs in auto-commit mode when it is told it is inside a global transaction. */
   static final class AutoCommitUserTransaction implements UserTransaction {
+    private boolean active;
+    public final java.util.concurrent.atomic.AtomicInteger commits = new java.util.concurrent.atomic.AtomicInteger();
+    public final java.util.concurrent.atomic.AtomicInteger rollbacks = new java.util.concurrent.atomic.AtomicInteger();
+
     @Override
     public void begin() {
+      active = true;
     }
 
     @Override
     public void commit() {
+      if (!active) {
+        throw new IllegalStateException("commit without begin");
+      }
+      active = false;
+      commits.incrementAndGet();
     }
 
     @Override
     public void rollback() {
+      active = false;
+      rollbacks.incrementAndGet();
     }
 
     @Override
