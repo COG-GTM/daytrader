@@ -49,6 +49,18 @@
          <version>5.10.2</version>
          <scope>test</scope>
       </dependency>
+      <dependency>
+         <groupId>org.glassfish</groupId>
+         <artifactId>javax.json</artifactId>
+         <version>1.1.4</version>
+         <scope>test</scope>
+      </dependency>
+      <dependency>
+         <groupId>org.mockito</groupId>
+         <artifactId>mockito-core</artifactId>
+         <version>4.11.0</version>
+         <scope>test</scope>
+      </dependency>
    </dependencies>
    <build>
       <finalName>${project.artifactId}</finalName>
@@ -60,6 +72,85 @@
             <version>3.2.5</version>
          </plugin>
          <plugin>
+            <groupId>org.jacoco</groupId>
+            <artifactId>jacoco-maven-plugin</artifactId>
+            <version>0.8.12</version>
+            <executions>
+               <execution>
+                  <id>prepare-agent</id>
+                  <goals>
+                     <goal>prepare-agent</goal>
+                  </goals>
+               </execution>
+               <execution>
+                  <id>report</id>
+                  <phase>test</phase>
+                  <goals>
+                     <goal>report</goal>
+                  </goals>
+               </execution>
+               <execution>
+                  <id>prepare-agent-integration</id>
+                  <goals>
+                     <goal>prepare-agent-integration</goal>
+                  </goals>
+                  <configuration>
+                     <propertyName>jacocoItAgent</propertyName>
+                  </configuration>
+               </execution>
+               <execution>
+                  <id>merge-unit-and-it</id>
+                  <phase>verify</phase>
+                  <goals>
+                     <goal>merge</goal>
+                  </goals>
+                  <configuration>
+                     <fileSets>
+                        <fileSet>
+                           <directory>${project.build.directory}</directory>
+                           <includes>
+                              <include>jacoco.exec</include>
+                              <include>jacoco-it.exec</include>
+                           </includes>
+                        </fileSet>
+                     </fileSets>
+                     <destFile>${project.build.directory}/jacoco-merged.exec</destFile>
+                  </configuration>
+               </execution>
+               <execution>
+                  <id>report-merged</id>
+                  <phase>verify</phase>
+                  <goals>
+                     <goal>report</goal>
+                  </goals>
+                  <configuration>
+                     <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
+                     <outputDirectory>${project.reporting.outputDirectory}/jacoco-merged</outputDirectory>
+                  </configuration>
+               </execution>
+            </executions>
+         </plugin>
+         <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <version>3.2.5</version>
+            <configuration>
+               <!-- QuoteResourceIT first: /rest/broadcastevents returns 500 if its first subscriber arrives after a trade has changed prices -->
+               <runOrder>alphabetical</runOrder>
+               <systemPropertyVariables>
+                  <daytrader.baseUrl>http://localhost:${testServerHttpPort}/daytrader</daytrader.baseUrl>
+               </systemPropertyVariables>
+            </configuration>
+            <executions>
+               <execution>
+                  <goals>
+                     <goal>integration-test</goal>
+                     <goal>verify</goal>
+                  </goals>
+               </execution>
+            </executions>
+         </plugin>
+         <plugin>
             <groupId>io.openliberty.tools</groupId>
             <artifactId>liberty-maven-plugin</artifactId>
             <version>3.3-M4</version>
@@ -69,6 +160,36 @@
                 <default.https.port>${testServerHttpsPort}</default.https.port>
               </bootstrapProperties>
             </configuration>
+            <executions>
+               <!-- Integration tests run against the real app on Liberty, with the JaCoCo agent attached to the server JVM -->
+               <execution>
+                  <id>start-liberty-for-it</id>
+                  <phase>pre-integration-test</phase>
+                  <goals>
+                     <goal>create</goal>
+                     <goal>deploy</goal>
+                     <goal>start</goal>
+                  </goals>
+                  <configuration>
+                     <runtimeArtifact>
+                        <groupId>io.openliberty</groupId>
+                        <artifactId>openliberty-javaee8</artifactId>
+                        <version>25.0.0.12</version>
+                        <type>zip</type>
+                     </runtimeArtifact>
+                     <jvmOptions>
+                        <param>${jacocoItAgent}</param>
+                     </jvmOptions>
+                  </configuration>
+               </execution>
+               <execution>
+                  <id>stop-liberty-for-it</id>
+                  <phase>post-integration-test</phase>
+                  <goals>
+                     <goal>stop</goal>
+                  </goals>
+               </execution>
+            </executions>
          </plugin>
          <plugin>
             <groupId>org.apache.maven.plugins</groupId>
