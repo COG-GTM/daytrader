@@ -193,6 +193,12 @@
                   </goals>
                   <configuration>
                      <skip>${skipITs}</skip>
+                     <runtimeArtifact>
+                        <groupId>io.openliberty</groupId>
+                        <artifactId>openliberty-javaee8</artifactId>
+                        <version>25.0.0.12</version>
+                        <type>zip</type>
+                     </runtimeArtifact>
                   </configuration>
                </execution>
             </executions>
