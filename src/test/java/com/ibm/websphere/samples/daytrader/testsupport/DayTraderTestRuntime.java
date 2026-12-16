@@ -97,6 +97,19 @@ public final class DayTraderTestRuntime {
     TradeConfigJSF populate = tradeConfigBean(new TestExternalContext());
     populateOutcome = populate.populateDatabase();
     populateResult = populate.getResult();
+
+    // Compute the market summary once and cache it for an hour, so WebSocket replies to "updateMarketSummary" are never
+    // confused with the broadcast a recompute sends; tests that need a broadcast call getMarketSummaryInternal().
+    TradeConfig.setMarketSummaryInterval(3600);
+    try {
+      Field next = TradeDirect.class.getDeclaredField("nextMarketSummary");
+      next.setAccessible(true);
+      next.setLong(null, 0L);
+      trade.getMarketSummary();
+      marketSummaryUpdateEvent.awaitDelivered();
+    } catch (Exception e) {
+      throw new IllegalStateException("could not compute the initial market summary", e);
+    }
   }
 
   /** Field injection as the container performs it for @Inject / @Resource members. */

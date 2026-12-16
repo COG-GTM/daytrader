@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.ArrayList;
@@ -82,6 +83,10 @@ class MarketSummaryWebSocketFunctionalTest {
     String earlierPrice = "$" + app.trade.getQuote("s:11").getPrice();
     app.trade.buy("uid:1", "s:12", 10, TradeConfig.SYNCH);
     String latestPrice = "$" + app.trade.getQuote("s:12").getPrice();
+    app.quotePriceChangeEvent.awaitDelivered();
+    Field pendingPush = MarketSummaryWebSocket.class.getDeclaredField("sendRecentQuotePriceChangeList");
+    pendingPush.setAccessible(true);
+    pendingPush.setBoolean(null, false); // so the only way to get the list is the reply to our request
     WebSocketTestClient client = connect();
 
     client.session.getBasicRemote().sendText("{\"action\": \"updateRecentQuotePriceChange\"}");

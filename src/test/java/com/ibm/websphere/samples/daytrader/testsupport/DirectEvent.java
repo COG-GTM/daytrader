@@ -5,6 +5,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import javax.enterprise.event.Event;
@@ -16,6 +18,7 @@ public class DirectEvent implements Event<String> {
 
   public final CopyOnWriteArrayList<String> fired = new CopyOnWriteArrayList<>();
   private final Consumer<String> observer;
+  private final AtomicInteger undelivered = new AtomicInteger();
 
   public DirectEvent(Consumer<String> observer) {
     this.observer = observer;
@@ -35,11 +38,27 @@ public class DirectEvent implements Event<String> {
   @Override
   public <U extends String> CompletionStage<U> fireAsync(U event, NotificationOptions options) {
     fired.add(event);
+    undelivered.incrementAndGet();
     Executor executor = options.getExecutor();
     return CompletableFuture.supplyAsync(() -> {
-      observer.accept(event);
+      try {
+        observer.accept(event);
+      } finally {
+        undelivered.decrementAndGet();
+      }
       return event;
     }, executor);
+  }
+
+  /** Waits until every fireAsync() notification so far has reached the observer. */
+  public void awaitDelivered() throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (undelivered.get() > 0) {
+      if (System.nanoTime() > deadline) {
+        throw new AssertionError(undelivered.get() + " async events not delivered within 10s");
+      }
+      Thread.sleep(10);
+    }
   }
 
   @Override
