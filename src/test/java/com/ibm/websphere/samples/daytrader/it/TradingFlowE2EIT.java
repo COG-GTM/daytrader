@@ -3,6 +3,10 @@ package com.ibm.websphere.samples.daytrader.it;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -10,7 +14,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
-// End to end through /app on a running server: register -> home -> quote -> buy -> portfolio -> sell -> update profile -> logout -> guarded.
+// End to end through /app on a running server: register -> home -> quote -> buy -> price change on /rest/broadcastevents -> portfolio -> sell -> update profile -> logout -> guarded.
 class TradingFlowE2EIT {
 
   @Test
@@ -40,6 +44,21 @@ class TradingFlowE2EIT {
     Http.Response buy = trader.get("/app?action=buy&symbol=s:5&quantity=10");
     assertEquals(200, buy.status);
     assertTrue(buy.body.contains("to <B>buy"), "order page confirms the buy");
+
+    HttpURLConnection events = trader.open("/rest/broadcastevents", "GET");
+    events.setRequestProperty("Accept", "text/event-stream");
+    events.setReadTimeout(15_000);
+    try {
+      assertEquals(200, events.getResponseCode(), "SSE serves recent price changes (QuoteResourceIT subscribes first, see pom runOrder)");
+      BufferedReader reader = new BufferedReader(new InputStreamReader(events.getInputStream(), StandardCharsets.UTF_8));
+      String line;
+      while ((line = reader.readLine()) != null && !line.startsWith("data:")) {
+        // skip SSE fields before the first data line
+      }
+      assertTrue(line.contains("\"symbol\":\"s:5\""), "Recent Price Changes (quotes.html) include the traded symbol: " + line);
+    } finally {
+      events.disconnect();
+    }
 
     Http.Response portfolio = trader.get("/app?action=portfolio");
     Matcher sellLink = Pattern.compile("action=sell&holdingID=(\\d+)").matcher(portfolio.body);
