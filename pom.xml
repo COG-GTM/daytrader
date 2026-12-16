@@ -107,6 +107,7 @@
                      <goal>merge</goal>
                   </goals>
                   <configuration>
+                     <skip>${skipITs}</skip>
                      <fileSets>
                         <fileSet>
                            <directory>${project.build.directory}</directory>
@@ -126,6 +127,7 @@
                      <goal>report</goal>
                   </goals>
                   <configuration>
+                     <skip>${skipITs}</skip>
                      <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
                      <outputDirectory>${project.reporting.outputDirectory}/jacoco-merged</outputDirectory>
                   </configuration>
